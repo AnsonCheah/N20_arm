@@ -58,6 +58,8 @@ def disc_area(d):
 # Vendor data (M chuang dong gong fang). See docs/4015_arm_design.md section 2.
 M4015 = Motor("4015", 0.145, 54, 0.23, 3.6, 0.68, cyl_area(0.045, 0.025), disc_area(0.056))
 M2808 = Motor("2808", 0.085, 125, 0.0764, 9.0, 0.0764 * 3.3 * 0.8, cyl_area(0.035, 0.020), disc_area(0.044))
+# 2804: 12 V motor. On the 24 V bus the firmware limits phase voltage to 12 V (speed uses 12 V).
+M2804 = Motor("2804", 0.037, 220, 0.0434, 5.1, 0.0434 * 2.0, cyl_area(0.0345, 0.015), disc_area(0.044), v_max=12.0)
 
 
 @dataclass
@@ -87,6 +89,10 @@ def big(r):
 
 def small(r):
     return Joint(M2808, r, 0.060)
+
+
+def tiny(r):
+    return Joint(M2804, r, 0.055)
 
 
 # ---------------------------------------------------------------- arm geometry
@@ -177,11 +183,14 @@ def report(title, style, scale, joints, cooling):
 
 
 UR_B2 = [big(20), big(30), big(25), small(25), small(20), small(15)]
-CRX_B2 = [big(20), big(30), big(25), small(20), small(25), small(15)]
+CRX_B2 = [big(20), big(30), big(25), small(30), small(25), small(15)]
+# mixed wrist: motor chosen per joint load
+UR_MIX = [big(20), big(30), big(25), small(25), tiny(25), tiny(15)]
+CRX_MIX = [big(20), big(30), big(25), small(30), tiny(25), tiny(15)]
 
 if __name__ == "__main__":
     print("Motor continuous torque (static hold) by cooling case:")
-    for m in (M4015, M2808):
+    for m in (M4015, M2808, M2804):
         row = ", ".join(f"{c}: {m.p_allow(c):.1f} W -> {m.i_cont(c):.2f} A -> {m.t_cont(c):.3f} N*m"
                         for c in COOLING)
         print(f"  {m.name}: {row}")
@@ -189,13 +198,16 @@ if __name__ == "__main__":
     print(f"\nLongest arm with all margins >= {TARGET}x (payload {PAYLOAD*1000:.0f} g, "
           f"{ALPHA} rad/s^2):")
     print(f"{'style':6} {'cooling':8} {'scale':>6} {'reach mm':>9} {'upper arm':>10} {'forearm':>8}")
-    for style, joints, base in (("ur", UR_B2, UR3), ("crx", CRX_B2, CRX10)):
+    for style, joints, base in (("ur", UR_B2, UR3), ("crx", CRX_B2, CRX10),
+                                ("ur", UR_MIX, UR3), ("crx", CRX_MIX, CRX10)):
+        print(f"  wrist {'+'.join(j.motor.name for j in joints[3:])}")
         for c in COOLING:
             s = max_scale(style, joints, c)
             arm = build(style, s, joints)
             print(f"{style:6} {c:8} {s:6.3f} {arm.reach*1000:9.0f} {base['a2']*s*1000:10.0f} "
                   f"{base['a3']*s*1000:8.0f}")
 
-    for style, joints in (("ur", UR_B2), ("crx", CRX_B2)):
+    for name, style, joints in (("UR 2808 wrist", "ur", UR_B2), ("CRX 2808 wrist", "crx", CRX_B2),
+                                ("UR mixed wrist", "ur", UR_MIX), ("CRX mixed wrist", "crx", CRX_MIX)):
         s = max_scale(style, joints, "open_al")
-        report("B2 at max reach", style, s, joints, "open_al")
+        report(name + " at max reach", style, s, joints, "open_al")
