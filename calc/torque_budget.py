@@ -14,25 +14,25 @@ G = 9.81
 class Motor:
     name: str
     mass: float          # kg, motor only
-    kv: float            # rpm/V
-    r_ll: float          # ohm, line-to-line
-    p_cont: float        # W, copper loss it can hold continuously inside a printed shell
-    @property
-    def kt(self):        # N*m/A (approx, from KV, FOC q-axis current)
-        return 60 / (2 * math.pi * self.kv)
+    kv: float            # rpm/V (speed only)
+    kt: float            # N*m per A(rms line current), vendor convention
+    r_ll: float          # ohm, line-to-line ("winding resistance")
+    p_cont: float        # W, copper loss allowed at standstill inside a printed shell
+    t_max: float         # N*m, vendor maximum torque
     def i_cont(self):
-        # P = 1.5 * I^2 * R_phase_equiv ; for FOC with line-line R: P ~ 1.5 * I^2 * (R_ll/2)
-        return math.sqrt(self.p_cont / (1.5 * self.r_ll / 2))
+        # copper loss = 3 * I_rms^2 * R_star, with R_star = R_ll / 2
+        return math.sqrt(self.p_cont / (3 * self.r_ll / 2))
     def t_cont(self):
         return self.kt * self.i_cont()
-    def t_peak(self, v_bus=24.0, i_drv=3.0):
-        i = min(v_bus / self.r_ll * 0.9, i_drv)  # voltage-limited by high R
-        return self.kt * i
+    def t_peak(self):
+        return self.t_max
 
-# 4015: data from DFRobot FIT1036 (same frame / hollow 7.5 mm): KV61, 7.2 ohm.
-M4015 = Motor("4015 KV61", 0.145, 61, 7.2, 6.0)
-# 2804: iPower GM2804 class: 5.6 ohm, ~42 g, KV ~ 150
-M2804 = Motor("2804 KV150", 0.042, 150, 5.6, 2.5)
+# 4015 vendor table: KV 54, Kt 0.23 N*m/A, R_phase 5.4 (delta) -> R_ll 3.6,
+# rated 0.32 N*m @ 1.4 A (~10.6 W copper loss in free air, rotor turning),
+# max 0.68 N*m @ 4.9 A. Enclosed + static hold: derate copper loss to 5 W.
+M4015 = Motor("4015 KV54", 0.145, 54, 0.23, 3.6, 5.0, 0.68)
+# 2804 class (iPower GM2804-like, NOT vendor data yet): ~42 g, KV ~150, 5.6 ohm.
+M2804 = Motor("2804 KV150", 0.042, 150, 0.064, 5.6, 2.5, 0.19)
 
 # ---------------- Joint module models ----------------
 @dataclass
@@ -90,27 +90,27 @@ def budget(title, scale, joints, payload, link_kg_per_m=0.25):
 
 if __name__ == "__main__":
     for m in (M4015, M2804):
-        print(f"{m.name}: Kt={m.kt:.3f} Nm/A, I_cont={m.i_cont():.2f} A, T_cont={m.t_cont():.3f} Nm, T_peak@24V/3A={m.t_peak():.3f} Nm")
+        print(f"{m.name}: Kt={m.kt:.3f} Nm/A, I_cont={m.i_cont():.2f} A, T_cont={m.t_cont():.3f} Nm, T_peak={m.t_peak():.3f} Nm")
 
-    L_extra = 0.130   # cycloidal (printed) + 6807 output bearing + shell + driver + MCU + encoders
+    L_extra = 0.130   # cycloidal (printed) + 61807 output bearings + shell + driver + MCU + encoders
     S_extra = 0.060
 
+    def design_a(r2=30, r3=25):
+        return ([Joint("4015 cyc 1:20", M4015, 20, extra_mass=L_extra),
+                 Joint(f"4015 cyc 1:{r2}", M4015, r2, extra_mass=L_extra),
+                 Joint(f"4015 cyc 1:{r3}", M4015, r3, extra_mass=L_extra)]
+                + [Joint("4015 cyc 1:15", M4015, 15, extra_mass=L_extra)] * 3)
+
     # A: all six joints 4015
-    A = [Joint("4015 cyc 1:20", M4015, 20, extra_mass=L_extra),
-         Joint("4015 cyc 1:30", M4015, 30, extra_mass=L_extra),
-         Joint("4015 cyc 1:25", M4015, 25, extra_mass=L_extra),
-         Joint("4015 cyc 1:20", M4015, 20, extra_mass=L_extra),
-         Joint("4015 cyc 1:20", M4015, 20, extra_mass=L_extra),
-         Joint("4015 cyc 1:20", M4015, 20, extra_mass=L_extra)]
-    budget("A: all-4015", 0.60, A, payload=0.150)
-    budget("A: all-4015", 0.50, A, payload=0.150)
+    budget("A: all-4015", 0.60, design_a(), payload=0.150)
+    budget("A: all-4015", 0.55, design_a(), payload=0.200)
 
     # B: 4015 for J1-J3, 2804 for wrist
     B = [Joint("4015 cyc 1:20", M4015, 20, extra_mass=L_extra),
          Joint("4015 cyc 1:30", M4015, 30, extra_mass=L_extra),
          Joint("4015 cyc 1:25", M4015, 25, extra_mass=L_extra),
-         Joint("2804 cyc 1:20", M2804, 20, extra_mass=S_extra),
-         Joint("2804 cyc 1:20", M2804, 20, extra_mass=S_extra),
+         Joint("2804 cyc 1:25", M2804, 25, extra_mass=S_extra),
+         Joint("2804 cyc 1:25", M2804, 25, extra_mass=S_extra),
          Joint("2804 cyc 1:15", M2804, 15, extra_mass=S_extra)]
     budget("B: 4015 x3 + 2804 x3", 0.60, B, payload=0.200)
     budget("B: 4015 x3 + 2804 x3", 0.70, B, payload=0.200)

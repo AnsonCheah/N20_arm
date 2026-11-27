@@ -1,6 +1,6 @@
 # Mini UR-style arm with 4015 BLDC joints — design study v0.1
 
-Status: concept study. No CAD yet. All numbers are estimates until you test a joint.
+Status: concept study v0.2 (vendor motor data added). No CAD yet. Reducer, mass and thermal numbers are estimates until you test a joint.
 Writing style: ASD-STE100 (Simplified Technical English) where possible.
 
 ---
@@ -10,7 +10,7 @@ Writing style: ASD-STE100 (Simplified Technical English) where possible.
 - The 4015 motor kit is **a good base for a UR-style mini arm**. It is not good as a direct-drive joint. Each joint needs a reducer of approximately 1:20 to 1:40.
 - The motor is **heavy (145 g)**. Six 4015 joints make the arm heavy at the wrist. Then the shoulder (J2) has almost no torque margin.
 - **Recommended layout (Design B):** use 4015 joints for J1, J2 and J3. Use a smaller motor (2804 class) for J4, J5 and J6. Real UR arms also use smaller wrist joints. This makes the "UR look" more correct, not less.
-- **Alternative (Design A):** use 4015 for all six joints. This is possible if the reach is approximately 350 mm or less and J2 has a 1:40 reducer.
+- **Alternative (Design A):** use 4015 for all six joints. With the vendor data, this is possible at approximately 350–380 mm reach with a 1:30 reducer at J2. The J2 margin is 1.5×.
 - Use a **3D-printed cycloidal reducer** in each joint. Put **one small MCU in each joint** and connect all joints with **one 4-wire CAN bus** (24 V, GND, CAN-H, CAN-L).
 - The motor encoder turns with the motor, not with the joint output. Thus the joint does not know its absolute angle at power-on. You must add an **output index sensor** (v1) or an **output absolute sensor** (v2). Refer to section 6.
 
@@ -29,24 +29,33 @@ Writing style: ASD-STE100 (Simplified Technical English) where possible.
 | Bearings | 2 × 6800ZZ (10 × 19 × 5) | Vendor drawing |
 | Stator holes | 4 × M2.5 on Ø26, 4 × M2.5 on Ø39, **3 mm max depth** | Vendor drawing |
 | Rotor holes | 4 × M2.5 on Ø15, 4 × M2.5 on Ø19, **3 mm max depth** | Vendor drawing |
-| KV | **not given by the vendor**. 61 rpm/V on a similar 4015 (DFRobot FIT1036) | Assumption |
-| Phase resistance | **not given**. 7.2 Ω on the similar 4015 | Assumption |
-| Torque | 0.35 N·m claimed on the similar 4015 | Assumption |
+| KV | 54 rpm/V | Vendor table |
+| Back-EMF constant | 0.16 V/(rad/s), sine wave | Vendor table |
+| Torque constant | 0.23 N·m/A | Vendor table |
+| Resistance | 5.4 Ω phase (delta), 3.6 Ω line-to-line | Vendor table |
+| Inductance | 1.3 mH | Vendor table |
+| Voltage | 12–36 V recommended, 24 V rated, 40 V max | Vendor table |
+| Rated point at 24 V | 0.32 N·m, 1.4 A, 1000 rpm, 33 W | Vendor table |
+| Maximum torque | 0.68 N·m at 4.9 A (stall) | Vendor table |
+| No-load current | 0.1 A at 24 V | Vendor table |
+| Encoder magnet | diametric ring Ø10 × Ø5.5 × 2.5 mm, installed | Vendor table |
 
-**Action:** Ask the vendor for KV and line-to-line resistance. Or measure them: spin the motor by hand and measure the phase voltage, and measure resistance with a multimeter.
+Note: Kt × 1.4 A = 0.32 N·m, thus the vendor rated point uses Kt = 0.23 N·m/A. But 0.68 N·m / 4.9 A = 0.14 N·m/A. Thus the torque is not linear near stall (magnetic saturation). Do not expect more than approximately 0.6 N·m.
 
-### 2.2 Calculated motor values (from KV 61 and 7.2 Ω)
+The vendor Kt (0.23) is 1.3× larger than 60/(2π·KV) = 0.177. The vendor possibly uses a different current definition (RMS or amplitude). **Measure the real torque per amp on the bench** before you set the firmware current limits.
+
+### 2.2 Calculated values for a closed joint
 
 | Value | Result | Note |
 |---|---|---|
-| Torque constant Kt | ≈ 0.157 N·m/A | Kt = 60 / (2π·KV) |
-| Continuous torque | ≈ 0.16 N·m at ≈ 1.0 A | Limit: approximately 6 W copper loss inside a printed shell |
-| Peak torque | ≈ 0.47 N·m at 3 A | For a few seconds only |
-| No-load speed at 24 V | ≈ 1460 rpm | |
+| Copper loss at the vendor rated point | ≈ 10.6 W | 3 × 1.4² × (3.6 / 2). Free air, rotor turns and cools itself |
+| Continuous torque, closed printed joint, static hold | ≈ 0.22 N·m at ≈ 0.96 A | Copper loss limit decreased to 5 W (no air flow, plastic shell) |
+| Peak torque | ≈ 0.6–0.68 N·m | Seconds only. Needs 3–4.9 A |
+| No-load speed at 24 V | ≈ 1300 rpm | 54 × 24 |
 
 ### 2.3 Good points
 
-1. The resistance is high. Thus the current stays low (≈ 1–3 A). The SimpleFOC mini V2 (DRV8316, 3 A continuous) has sufficient capacity. You do not need current sensing. Voltage-mode FOC is sufficient, because current ≈ voltage / resistance.
+1. The current stays low: ≈ 1 A for a continuous hold, 1.4 A rated. The SimpleFOC mini V2 (DRV8316, 3 A continuous, 8 A peak) has sufficient capacity. The stall current (4.9 A) is above 3 A, thus set the firmware current limit to approximately 3 A. You do not need current sensing for v1. Voltage-mode FOC is sufficient, because current ≈ voltage / resistance at low speed.
 2. The motor has precise dimensions and a clear mounting pattern. This makes the CAD easy.
 3. The encoder board (Ø31) and the driver (27 × 27 mm) fit inside the Ø45 motor outline. Thus the joint stays a clean cylinder.
 4. The price (≈ ¥128 for motor + encoder + driver) is low for a FOC joint.
@@ -58,7 +67,7 @@ Writing style: ASD-STE100 (Simplified Technical English) where possible.
 3. **Short screw thread.** All M2.5 holes have a 3 mm maximum depth. A long screw can touch the winding or the magnet. Calculate each screw length carefully.
 4. **The driver has no MCU.** You must add one MCU for each joint (section 5).
 5. **The motor encoder is on the motor side.** With a 1:30 reducer, one motor turn is 12° of joint output. At power-on, the joint does not know which of the 30 motor turns it is on (section 6).
-6. **Peak torque is higher than the printed reducer can hold.** At 1:30 the motor can make ≈ 10 N·m peak. A printed Ø55 cycloidal reducer can fail above approximately 4–6 N·m. Set a current limit in the firmware.
+6. **Peak torque is much higher than the printed reducer can hold.** At 1:30 the motor can make ≈ 15 N·m peak at the output. A printed Ø55 cycloidal reducer can fail above approximately 4–6 N·m. Set a current limit in the firmware.
 
 ### 2.5 Encoder choice: MT6701, not AS5600
 
@@ -90,31 +99,31 @@ Note: d4 is the sum of the joint offsets. Adjust d4 to the real joint length whe
 Calculation: `calc/torque_budget.py`. Worst case: arm stretched out horizontally, only gravity. Reducer efficiency 0.75.
 "Margin" = continuous joint torque / needed torque. Use a margin of 1.5× or more, because acceleration adds torque.
 
-### Design A — six 4015 joints, scale 0.55, payload 150 g, J2 at 1:40
+### Design A — six 4015 joints, J2 1:30, J3 1:25, wrist 1:15
 
-| Joint | Motor | Ratio | Module mass | Needed | Continuous | Margin | Max speed |
+| Joint | Ratio | Module mass | Needed (0.6 scale, 150 g) | Needed (0.55 scale, 200 g) | Continuous | Margin | Max speed |
 |---|---|---|---|---|---|---|---|
-| J1 base | 4015 | 1:20 | 275 g | – | 2.5 N·m | – | ≈ 300°/s |
-| J2 shoulder | 4015 | 1:40 | 275 g | 3.1 N·m | 5.0 N·m | 1.6× | ≈ 150°/s |
-| J3 elbow | 4015 | 1:30 | 275 g | 1.4 N·m | 3.7 N·m | 2.7× | ≈ 200°/s |
-| J4–J6 wrist | 4015 | 1:20 | 275 g each | ≤ 0.26 N·m | 2.5 N·m | ≥ 9× | ≈ 300°/s |
+| J1 base | 1:20 | 275 g | – | – | 3.3 N·m | – | ≈ 270°/s |
+| J2 shoulder | 1:30 | 275 g | 3.4 N·m | 3.3 N·m | 5.0 N·m | 1.5× | ≈ 180°/s |
+| J3 elbow | 1:25 | 275 g | 1.5 N·m | 1.5 N·m | 4.2 N·m | 2.7× | ≈ 220°/s |
+| J4–J6 wrist | 1:15 | 275 g each | ≤ 0.29 N·m | ≤ 0.31 N·m | 2.5 N·m | ≥ 8× | ≈ 360°/s |
 
-Total arm mass ≈ 1.7 kg (without the base). The wrist joints have **9×–80× too much torque**. This is mass that J2 must lift.
-At scale 0.6 with J2 at 1:30 the margin is only 1.1×. That is **not acceptable**.
+Total arm mass ≈ 1.7 kg (without the base). J2 margin is 1.5×. This is the minimum acceptable value.
+The wrist joints have **8×–80× too much torque**. This is mass that J2 must lift.
 
 ### Design B — 4015 for J1–J3, 2804 for J4–J6, payload 200 g (recommended)
 
-| Joint | Motor | Ratio | Module mass | Needed | Continuous | Margin |
+| Joint | Motor | Ratio | Module mass | Needed (0.6 / 0.7 scale) | Continuous | Margin (0.6 / 0.7) |
 |---|---|---|---|---|---|---|
-| J1 base | 4015 | 1:20 | 275 g | – | 2.5 N·m | – |
-| J2 shoulder | 4015 | 1:30 | 275 g | 2.1 N·m (0.6) / 2.5 N·m (0.7) | 3.7 N·m | 1.8× / 1.5× |
-| J3 elbow | 4015 | 1:25 | 275 g | 0.9 / 1.1 N·m | 3.1 N·m | 3.4× / 2.9× |
-| J4 wrist 1 | 2804 | 1:20 | ≈ 100 g | 0.25 / 0.29 N·m | 0.74 N·m | 3.0× / 2.5× |
-| J5 wrist 2 | 2804 | 1:20 | ≈ 100 g | 0.10 / 0.12 N·m | 0.74 N·m | ≥ 6× |
-| J6 wrist 3 | 2804 | 1:15 | ≈ 100 g | 0.04 N·m | 0.55 N·m | ≥ 14× |
+| J1 base | 4015 | 1:20 | 275 g | – | 3.3 N·m | – |
+| J2 shoulder | 4015 | 1:30 | 275 g | 2.1 / 2.5 N·m | 5.0 N·m | 2.4× / 2.0× |
+| J3 elbow | 4015 | 1:25 | 275 g | 0.9 / 1.1 N·m | 4.2 N·m | 4.6× / 3.9× |
+| J4 wrist 1 | 2804 | 1:25 | ≈ 100 g | 0.25 / 0.29 N·m | 0.65 N·m | 2.6× / 2.3× |
+| J5 wrist 2 | 2804 | 1:25 | ≈ 100 g | 0.10 / 0.12 N·m | 0.65 N·m | ≥ 5× |
+| J6 wrist 3 | 2804 | 1:15 | ≈ 100 g | 0.04 N·m | 0.39 N·m | 10× |
 
 Design B gives a **larger arm (0.6–0.7 scale, 380–440 mm reach)** and a **larger payload (200 g)**, with **less mass (≈ 1.2 kg)**.
-2804 data used: ≈ 42 g, KV ≈ 150, ≈ 5.6 Ω (iPower GM2804 class). The vendor says its encoder board fits all its motors. **Ask the vendor if it sells a 2804 (or 3505) kit.**
+2804 data used (not vendor data yet): ≈ 42 g, KV ≈ 150, ≈ 5.6 Ω, Kt ≈ 0.064 N·m/A (iPower GM2804 class). The vendor says its encoder board fits all its motors. **Ask the vendor if it sells a 2804 (or 3505) kit.**
 
 ### Gravity compensation (optional)
 
@@ -229,10 +238,11 @@ Design A (six 4015 kits) costs approximately the same: 6 × ¥128 = ¥768 for th
 
 ## 8. Next steps
 
-1. Get KV and resistance for the 4015. Run `calc/torque_budget.py` again with the real values.
+1. Done: vendor KV and resistance are in the calculator. Get the same data for the 2804 (or 3505) kit.
 2. Ask the vendor about a 2804 or 3505 kit with the same encoder board.
 3. Buy **one** 4015 kit first. Build **one** J2 joint with a 1:30 cycloidal reducer.
 4. Test the J2 joint on a bench lever arm:
+   - Measure the motor torque per amp (Kt) directly, before the reducer is installed.
    - Hold torque at 1 A for 10 minutes. Measure the motor temperature. Keep it below 70 °C.
    - Measure the backlash at the output. The goal is less than 0.3°.
    - Measure the peak torque until the reducer slips or breaks.
@@ -241,7 +251,7 @@ Design A (six 4015 kits) costs approximately the same: 6 × ¥128 = ¥768 for th
 
 ## 9. Sources
 
-- 4015 reference data (KV 61, 7.2 Ω, 0.35 N·m, 7.5 mm bore): https://www.dfrobot.com/product-3006.html
+- 4015 data: vendor (M创动工坊) Taobao listing tables, supplied by the user.
 - 2804 reference data: https://shop.iflight.com/ipower-gm2804-gimbal-motor-pro1153 , https://wiki.dfrobot.com/fit1034/
 - DRV8316C (8 A peak, 95 mΩ): https://ti.com/product/DRV8316C
 - SimpleFOC on ESP32-C3 (LEDC, MT6701): https://docs.espressif.com/projects/esp-iot-solution/en/latest/motor/foc/esp_simplefoc.html
