@@ -1,6 +1,7 @@
 """Generate docs/layout_compare.html from calc/layout_compare.py (drawing = model)."""
 import sys
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from fold_layout import fold_section
 from layout_compare import (geometry, loads, joints_for, floor, BIG, SMALL, GAP, D6, J6_C, COOL, G, TARGET)
 
 S = 1.5          # px per mm
@@ -132,7 +133,7 @@ floor_svgs = "".join(f'<div class="mini"><div class="mini-h">{names[s]} · {r*10
 
 ur, crx, srs = rows["ur"], rows["crx"], rows["srs"]
 html = open(__file__.rsplit("/", 1)[0] + "/layout_template.html").read()
-html = (html.replace("{{SHEETS}}", "".join(sheets)).replace("{{FLOOR_ROWS}}", floor_rows)
+html = (html.replace("{{FOLD}}", fold_section()).replace("{{SHEETS}}", "".join(sheets)).replace("{{FLOOR_ROWS}}", floor_rows)
         .replace("{{FLOOR_SVGS}}", floor_svgs)
         .replace("{{UR_G}}", f"{ur['grav']:.2f}").replace("{{CRX_G}}", f"{crx['grav']:.2f}").replace("{{SRS_G}}", f"{srs['grav']:.2f}")
         .replace("{{UR_M}}", f"{ur['margin']:.2f}").replace("{{CRX_M}}", f"{crx['margin']:.2f}").replace("{{SRS_M}}", f"{srs['margin']:.2f}")

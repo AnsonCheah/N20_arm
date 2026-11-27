@@ -70,6 +70,8 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
 .mini { display: grid; gap: 4px; }
 .mini .draw svg { width: auto; max-width: 100%; min-width: 0; }
 .minis { display: grid; gap: 14px; }
+.fold-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+.fold-row .mini { flex: 1 1 260px; min-width: 0; }
 .mini-h { font-family: var(--f-mono); font-size: 13px; }
 .summary-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .summary-row > div { border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; background: var(--sheet); display: grid; gap: 2px; }
@@ -84,7 +86,7 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
 <div class="wrap">
   <header>
     <div class="eyebrow">N20_arm · layout check v2 · drawn from calc/layout_compare.py</div>
-    <h1>Three arm layouts at 500 mm reach</h1>
+    <h1>Arm layouts at 500 mm reach</h1>
     <p class="lede">The drawings come from the same code as the numbers. Each arm is stretched out horizontally, which is the worst case for the shoulder (J2). All small joints are 2808. All large joints are 4015. Payload 200 g.</p>
     <div class="rules">
       <div><b>Reach</b>500 mm, J1/J2 axis to the flange face</div>
@@ -106,6 +108,10 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
     <div><span class="k">CRX · J2 gravity</span><span class="v">{{CRX_G}} N·m</span><span class="note">margin {{CRX_M}}×</span></div>
     <div><span class="k">Upper-arm roll · J2 gravity</span><span class="v">{{SRS_G}} N·m</span><span class="note">margin {{SRS_M}}×</span></div>
   </div>
+
+  {{FOLD}}
+
+  <h2 style="margin-top:8px">Earlier check: no fold rule, elbow at the same place</h2>
 
   {{SHEETS}}
 
