@@ -1,6 +1,6 @@
-# Mini UR-style arm with 4015 + 2804 BLDC joints — design study v0.3
+# Mini UR-style arm with 4015 + 2804/2808 BLDC joints — design study v0.4
 
-Status: concept study. Selected layout: **Design B** (4015 for J1–J3, 2804 for J4–J6).
+Status: concept study. Selected layout: **Design B** (4015 for J1–J3, small motor for J4–J6). Wrist motor: **2808 (B2) at 0.6 scale**, or 2804 (B) for 0.7 scale. Refer to section 4.
 Motor data is vendor data (M创动工坊). Reducer, mass and thermal numbers are estimates until you test a joint.
 Writing style: ASD-STE100 (Simplified Technical English) where possible.
 
@@ -11,7 +11,8 @@ Writing style: ASD-STE100 (Simplified Technical English) where possible.
 - **Design B works.** At 0.6 × UR3 scale (≈ 380 mm reach, 200 g payload) all joints have a margin of **2× or more**, with gravity **and** acceleration.
 - At 0.7 × UR3 scale (≈ 440 mm reach) the J2 margin decreases to 1.8×. This is a possible "stretch" size.
 - Each joint has a **3D-printed cycloidal reducer** (1:20 to 1:30), its own **MCU**, and connects to **one 4-wire CAN bus** (24 V, GND, CAN-H, CAN-L).
-- The **2804 is a 12 V motor**. On the 24 V bus, the firmware **must** limit its phase voltage to 12 V and its current to 1 A (section 2.3).
+- Wrist motor: the **2808** is rated 7.4–36 V and runs directly on the 24 V bus. The **2804 is a 12 V motor**: on the 24 V bus, the firmware **must** limit its phase voltage to 12 V and its current to 1 A (section 2.3).
+- Cables through the hollow bore: **not possible with the vendor encoder board** (section 2.7). Use an outside service loop for v1.
 - The motor encoders read the motor angle, not the joint angle. Each joint needs an **output index sensor** (v1) or an **output absolute sensor** (v2). Refer to section 7.
 
 | Item | Value (0.6 scale) |
@@ -30,24 +31,25 @@ Writing style: ASD-STE100 (Simplified Technical English) where possible.
 
 ### 2.1 Data (vendor tables)
 
-| Item | 4015 (J1–J3) | 2804 (J4–J6) |
-|---|---|---|
-| Size | Ø45 × 25 mm (26.5 with magnet) | Ø34.5 × 15 mm (19.5 with magnet) |
-| Mass | 145 g | 37 g |
-| Slots / poles | 24N22P, 11 pole pairs | 12N14P, 7 pole pairs |
-| Winding | Delta | Star (phase R = ½ line R) |
-| Resistance | 5.4 Ω phase, 3.6 Ω line-to-line | 2.55 Ω phase, 5.1 Ω line-to-line |
-| Inductance | 1.3 mH | 0.9 mH phase, 1.8 mH line |
-| KV | 54 rpm/V | 220 rpm/V |
-| Torque constant | 0.23 N·m/A (vendor) | 0.0434 N·m/A (Kt = Ke) |
-| Voltage | 12–36 V, 24 V rated, 40 V max | 7.4–16 V, 12 V rated, 20 V short time |
-| Rated / max current | 1.4 A / 4.9 A | 0.5 A (< 1 A is thermally OK) / 2 A |
-| Rated / max torque | 0.32 / 0.68 N·m | 0.03 N·m (300 g·cm) / ≈ 0.087 N·m at 2 A |
-| Hollow bore | 7.5 mm | 6.5 mm (magnet ring bore 5.5 mm) |
-| Encoder magnet | diametric ring Ø10 × Ø5.5 × 2.5 mm | diametric ring Ø10 × Ø5.5 × 2.5 mm |
-| Rotor holes | 4 × M2.5 on Ø15 and on Ø19, **3 mm deep max** | 4 × M2.5 on Ø16, **3 mm deep max**, 1 × Ø2 through |
-| Stator holes | 4 × M2.5 on Ø26 and on Ø39, **3 mm deep max** | 4 × M2.5 on Ø19, **4 mm deep max**, 2 × Ø2 × 4 deep |
-| Rotor inertia | not given | 3700 g·mm² |
+| Item | 4015 (J1–J3) | 2804 (wrist option) | 2808 (wrist option) |
+|---|---|---|---|
+| Size | Ø45 × 25 mm (26.5 with magnet) | Ø34.5 × 15 mm (19.5 with magnet) | Ø35 × 20 mm (24 with magnet) |
+| Mass | 145 g | 37 g | 85 g (zinc alloy housing) |
+| Slots / poles | 24N22P, 11 pole pairs | 12N14P, 7 pole pairs | 7 pole pairs |
+| Winding | Delta | Star | Star |
+| Resistance | 5.4 Ω phase, 3.6 Ω line | 2.55 Ω phase, 5.1 Ω line | 4.5 Ω phase, 9.0 Ω line |
+| Inductance | 1.3 mH | 0.9 mH phase, 1.8 mH line | 3.4 mH line |
+| KV | 54 rpm/V | 220 rpm/V | 125 rpm/V |
+| Torque constant | 0.23 N·m/A (vendor) | 0.0434 N·m/A (Kt = Ke) | ≈ 0.076 N·m/A (from KV) |
+| Voltage | 12–36 V, 24 V rated | 7.4–16 V, 12 V rated | **7.4–36 V** |
+| Rated / max current | 1.4 A / 4.9 A | 0.5 A (< 1 A OK) / 2 A | – / 3.3 A |
+| Rated / max torque | 0.32 / 0.68 N·m | 0.03 N·m / ≈ 0.087 N·m | "0.1 N·m" / ≈ 0.20 N·m |
+| Hollow bore | 7.5 mm | 6.5 mm (magnet bore 5.5) | **4.5 mm** (shaft Ø6) |
+| Bearings | 2 × 6800ZZ | – | 2 × 686Z |
+| Encoder magnet | ring Ø10 × Ø5.5 × 2.5 | ring Ø10 × Ø5.5 × 2.5 | ring ≈ Ø9.5 × Ø4.5, 2.5 high |
+| Rotor holes | 4 × M2.5 on Ø15 and Ø19, 3 deep | 4 × M2.5 on Ø16, 3 deep | 4 × M3 on Ø25 and Ø16, **2.6 deep** |
+| Stator holes | 4 × M2.5 on Ø26 and Ø39, 3 deep | 4 × M2.5 on Ø19, 4 deep | 4 × M3 on Ø25, 2 × M2, **2.6 deep** |
+| Rotor inertia | not given | 3700 g·mm² | 9043 g·mm² |
 
 Note: the 4015 vendor Kt (0.23) is 1.3× larger than 60/(2π·KV) = 0.177, and 0.68 N·m / 4.9 A = 0.14 N·m/A only (saturation near stall). **Measure the real torque per amp on the bench.**
 
@@ -55,13 +57,15 @@ Note: the 4015 vendor Kt (0.23) is 1.3× larger than 60/(2π·KV) = 0.177, and 0
 
 A robot joint holds a load and does not turn fast. Thus the rotor does not cool itself. The printed shell also keeps the heat in. Thus the continuous current must be less than the vendor rated current.
 
-| Value | 4015 | 2804 |
-|---|---|---|
-| Continuous current (closed joint, hold) | ≈ 0.96 A (5 W copper loss) | ≈ 0.7 A (3.75 W copper loss) |
-| Continuous torque | ≈ 0.22 N·m | ≈ 0.030 N·m |
-| Peak torque (seconds) | ≈ 0.6–0.68 N·m | ≈ 0.087 N·m at 2 A |
-| Firmware current limit | 3 A | 1 A (2 A short time only) |
-| Firmware voltage limit | 24 V (bus) | **12 V** |
+| Value | 4015 | 2804 | 2808 |
+|---|---|---|---|
+| Continuous current (closed joint, hold) | ≈ 0.96 A (5 W) | ≈ 0.7 A (3.75 W) | ≈ 0.58 A (4.5 W) |
+| Continuous torque | ≈ 0.22 N·m | ≈ 0.030 N·m | ≈ 0.044 N·m |
+| Peak torque (seconds) | ≈ 0.6–0.68 N·m | ≈ 0.087 N·m at 2 A | ≈ 0.20 N·m at 3.3 A |
+| Firmware current limit | 3 A | 1 A (2 A short time only) | 2.5 A |
+| Firmware voltage limit | 24 V (bus) | **12 V** | 24 V (bus) |
+
+Note: the 2808 vendor value "0.1 N·m" needs ≈ 1.3 A. At this current the copper loss is ≈ 23 W. Thus 0.1 N·m is a short-time value, not a continuous value.
 
 ### 2.3 2804 on a 24 V bus — mandatory rules
 
@@ -100,6 +104,26 @@ Alternative: put a small 24 V → 12 V buck converter (≈ ¥5, 2 A) in the J4 h
 
 Use the round **MT6701** board on all six joints. Then the firmware is the same in all joints. Supply it with 3.3 V. For SSI or ABZ, open the "IIC" solder bridge on the board.
 The AS5600 is also acceptable for the wrist, because each joint has its own MCU (the fixed I2C address is not a problem). But it is 12-bit and its I2C read is slower.
+
+### 2.7 Cables through the hollow bore — evaluation
+
+**Proposal:** put the bus cable through the motor bore. At the encoder end, bend the cable to the side in the gap between the magnet and the encoder PCB. Then put it through a slot of the PCB.
+
+**Result: not possible with the vendor encoder board.** There are two problems:
+
+1. **The gap at the axis is too small.** The magnet ring bore (Ø5.5, or Ø4.5 on the 2808) ends approximately 1–2 mm from the encoder chip. The chip must stay at this distance, because the MT6701 needs 20–100 mT. The chip is exactly on the axis, thus the cable comes out directly onto the chip. A 4-wire bundle is approximately 3 mm thick. It needs a bend radius of approximately 3 × its diameter (≈ 9 mm). It cannot turn 90° in 1–2 mm.
+2. **The bore turns at motor speed.** The hollow shaft and the magnet turn with the rotor, 20–30 × faster than the joint. A cable that touches the bore wall will wear through. Thus a **stationary sleeve** (PTFE or brass tube) must be in the bore, and the sleeve must be attached to the housing at the encoder end. This is also on the axis, where the chip is.
+
+The PCB slots are not the problem. A 3 mm bundle can go through a 3 mm slot that has no screw in it.
+
+**What is necessary to make it possible (v2):**
+1. A custom encoder PCB with a **Ø6 mm hole at the center**.
+2. An **off-axis** angle sensor beside the magnet ring, for example a 3D Hall sensor (TMAG5273) or an MT6701 that is moved off the axis. Off-axis readings are not linear. Thus use a calibration table (SimpleFOC `CalibratedSensor`). This is an experiment: test the commutation accuracy before you use it in the arm.
+3. A stationary PTFE tube in the bore: OD 5 / ID 4 mm for the 4015 and the 2804 (magnet bore 5.5 mm), OD 4 / ID 3 mm for the 2808 (bore 4.5 mm).
+4. Wires: in an ID 4 tube, 2 × 24 AWG (power) + 2 × 28 AWG (CAN) silicone wire. In an ID 3 tube (2808), 4 × 28 AWG only (≈ 1.4 A). This is sufficient for J5 + J6, but not for the large joints.
+5. The cam and the output flange must also have a Ø6 center hole. The cable then twists ±170° over the joint length. This is acceptable for silicone wire.
+
+**Decision for v1:** route the 4-wire bus outside the reducer, in a service loop under a cover. But make the v1 parts ready for v2: keep a Ø6 center hole in the cam and in the output flange, and keep space in the back cap.
 
 ---
 
@@ -149,6 +173,28 @@ Notes:
 - The 4015 rotor inertia is not given. An estimate (≈ 60 g at r ≈ 21 mm) gives ≈ 0.02 kg·m² at the J2 output through 1:30. At 5 rad/s² this adds ≈ 0.1 N·m. The margin is sufficient for this.
 - The 2804 speeds are calculated with the 12 V limit.
 - J1 has no gravity load, but it holds the full arm moment in its bearings. Use a larger bearing in the base (section 5.4).
+
+### Wrist motor comparison — 0.6 scale, payload 200 g
+
+| | B (2804 × 3) | **B2 (2808 × 3)** | B3 (2808 at J4, 2804 at J5–J6) |
+|---|---|---|---|
+| Wrist ratios | 1:30 / 1:25 / 1:20 | 1:25 / 1:20 / 1:15 | 1:25 / 1:25 / 1:20 |
+| Wrist module mass | 97 g | 145 g | 145 / 97 / 97 g |
+| Arm mass | ≈ 1.18 kg | ≈ 1.33 kg | ≈ 1.23 kg |
+| J2 margin | 2.1× | 1.8× | 2.0× |
+| J3 margin | 4.3× | 3.5× | 4.0× |
+| J4 margin (continuous) | 2.7× | 2.9× | 3.2× |
+| J4 peak torque | 1.95 N·m | 3.8 N·m | 3.8 N·m |
+| Runs directly on 24 V | No (12 V firmware limit) | **Yes** | Partly |
+| Hollow bore | 6.5 mm | 4.5 mm | mixed |
+| Motor types to stock | 2 | 2 | 3 |
+
+**Recommendation:**
+- **0.6 scale: use B2 (2808).** The J2 margin (1.8×) is sufficient. The 2808 runs directly on 24 V, thus a firmware fault cannot burn the winding. The wrist has 2× more peak torque, thus it is more robust against collisions and fast motion.
+- **0.7 scale: use B (2804).** With 2808 wrist joints at 0.7 scale, the J2 margin decreases to approximately 1.5×. That is the minimum.
+- B3 gives the best margins, but you must stock and program 3 motor types. Use it only if J2 is too hot in the tests.
+
+The 2808 is 5 mm longer than the 2804 (20 mm against 15 mm). The 2808 wrist joint is ≈ Ø44 × 62 mm. The 2808 holes are M3, but only 2.6 mm deep: use M3 screws with exactly 2.5 mm thread engagement.
 
 ### Comparison with Design A (six 4015 joints)
 
@@ -289,7 +335,7 @@ Prices are estimates in CNY. Check them before you buy.
 
 ## 9. Next steps
 
-1. Ask the shop for the price of the 2804 kit with the **round MT6701** board. Ask for the 4015 rotor inertia.
+1. Ask the shop for the price of the 2804 and the 2808 kits with the **round MT6701** board. Ask for the 4015 rotor inertia. Ask for the 2808 torque at a stated current.
 2. Buy **one** 4015 kit and **one** 2804 kit. Use the shop ESP32 test kit for the first bench test.
 3. Bench test of each motor, before you install a reducer:
    - Measure the torque per amp (Kt): a lever arm and a kitchen scale are sufficient.
@@ -304,7 +350,7 @@ Prices are estimates in CNY. Check them before you buy.
 
 ## 10. Sources
 
-- 4015 and 2804 data: vendor (M创动工坊) Taobao listing tables, supplied by the user.
+- 4015, 2804 and 2808 data: vendor (M创动工坊) Taobao listing tables, supplied by the user.
 - DRV8316C (8 A peak, 95 mΩ): https://ti.com/product/DRV8316C
 - SimpleFOC on ESP32-C3 (LEDC, MT6701): https://docs.espressif.com/projects/esp-iot-solution/en/latest/motor/foc/esp_simplefoc.html
 - Printed cycloidal arm with SimpleFOC (SOMA): https://www.pcbway.com/project/sponsor/SOMA_a_desk_robot_arm_with_printed_cycloidal_joints_88f01946.html

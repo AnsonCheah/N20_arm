@@ -37,6 +37,10 @@ M4015 = Motor("4015 KV54", 0.145, 54, 0.23, 3.6, 5.0, 0.68)
 # Enclosed + static hold: allow 0.7 A -> copper loss 3 * 0.7^2 * 2.55 = 3.75 W.
 # Run on the 24 V bus with a firmware voltage limit of 12 V.
 M2804 = Motor("2804 KV220", 0.037, 220, 0.0434, 5.1, 3.75, 0.0434 * 2.0, v_max=12.0)
+# 2808 vendor table (same shop): 85 g, KV 125, star, R_ll 9.0 (phase 4.5), 7.4-36 V,
+# max 3.3 A, "torque 0.1 N*m", rotor inertia 9043 g*mm^2. Kt from KV: 60/(2*pi*125) = 0.076.
+# Enclosed + static hold: 4.5 W copper loss -> 0.58 A.
+M2808 = Motor("2808 KV125", 0.085, 125, 0.0764, 9.0, 4.5, 0.0764 * 3.3 * 0.8, v_max=24.0)
 
 # ---------------- Joint module models ----------------
 @dataclass
@@ -105,7 +109,7 @@ def budget(title, scale, joints, payload, link_kg_per_m=0.25, alpha=5.0):
 
 
 if __name__ == "__main__":
-    for m in (M4015, M2804):
+    for m in (M4015, M2804, M2808):
         print(f"{m.name}: Kt={m.kt:.3f} Nm/A, I_cont={m.i_cont():.2f} A, T_cont={m.t_cont():.3f} Nm, T_peak={m.t_peak():.3f} Nm")
 
     L_extra = 0.130   # cycloidal (printed) + 61807 output bearings + shell + driver + MCU + encoders
@@ -130,3 +134,12 @@ if __name__ == "__main__":
          Joint("2804 cyc 1:20", M2804, 20, extra_mass=S_extra)]
     budget("B: 4015 x3 + 2804 x3", 0.60, B, payload=0.200)
     budget("B: 4015 x3 + 2804 x3", 0.70, B, payload=0.200)
+
+    # B2: 2808 wrist (24 V native, heavier)
+    B2 = B[:3] + [Joint("2808 cyc 1:25", M2808, 25, extra_mass=S_extra),
+                  Joint("2808 cyc 1:20", M2808, 20, extra_mass=S_extra),
+                  Joint("2808 cyc 1:15", M2808, 15, extra_mass=S_extra)]
+    budget("B2: 4015 x3 + 2808 x3", 0.60, B2, payload=0.200)
+    # B3: 2808 at J4 only, 2804 at J5-J6
+    B3 = B[:3] + [Joint("2808 cyc 1:25", M2808, 25, extra_mass=S_extra)] + B[4:]
+    budget("B3: 4015 x3 + 2808 + 2804 x2", 0.60, B3, payload=0.200)
