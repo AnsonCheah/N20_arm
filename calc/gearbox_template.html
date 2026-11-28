@@ -58,6 +58,7 @@ svg .alu { fill: var(--alu); stroke: var(--ink); stroke-width: .6; }
 svg .motor { fill: var(--motor); stroke: var(--ink); stroke-width: .6; }
 svg .rotor { fill: none; stroke: var(--ink); stroke-width: .8; stroke-dasharray: 5 3; }
 svg .out { fill: var(--out); stroke: var(--ink); stroke-width: .6; }
+svg .bracket { fill: var(--alu); fill-opacity: .55; stroke: var(--ink); stroke-width: .6; stroke-dasharray: 4 2; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; border: 1px solid var(--line); }
@@ -84,25 +85,25 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 74ch; }
 <div class="wrap">
   <header>
     <div class="eyebrow">N20_arm · reducer layout · drawn to scale (5 px = 1 mm) from calc/gearbox_drawing.py</div>
-    <h1>Cycloidal reducers for the 4015 and 2808 joints</h1>
-    <p class="lede">The disc profiles are the true cycloid curves for the selected ratios. Bearings, pins, cam screws and housing are drawn at their catalogue sizes. Every clearance in the tables below is calculated, not estimated.</p>
+    <h1>Slim cycloidal reducers for the 4015 and 2808 joints</h1>
+    <p class="lede">The gearbox diameter is now the motor diameter + 1 mm. The disc profiles are the true cycloid curves for the selected ratios. Bearings, pins, cam screws and housing are drawn at their catalogue sizes. Every clearance in the tables below is calculated, not estimated.</p>
     <div class="legend">
       <span><i class="sw" style="background:var(--disc)"></i>cycloid disc</span>
       <span><i class="sw" style="background:var(--cam)"></i>eccentric cam (on rotor)</span>
-      <span><i class="sw" style="background:var(--out)"></i>output carrier + hub</span>
+      <span><i class="sw" style="background:var(--out)"></i>output carrier + hub (turns slowly, bolts to the next link)</span>
       <span><i class="sw" style="background:var(--steel)"></i>steel pins / cage posts</span>
-      <span><i class="sw" style="background:var(--brg)"></i>bearing (× = rolling)</span>
+      <span><i class="sw" style="background:var(--brg)"></i>bearing (the × is the drawing symbol for a rolling bearing)</span>
       <span><i class="sw" style="background:var(--hous)"></i>housing (fixed)</span>
-      <span><i class="sw" style="background:var(--alu)"></i>aluminium motor plate</span>
+      <span><i class="sw" style="background:var(--alu)"></i>aluminium motor plate / link bracket (dashed)</span>
       <span>dashed: rotor can (turns) and cam screws</span>
     </div>
   </header>
 
   <div class="kpis">
-    <div><span class="k">Large reducer above rotor</span><span class="v">{{L_RED}} mm</span><span class="note">inside Ø56</span></div>
-    <div><span class="k">Large joint total</span><span class="v">{{L_LEN}} mm</span><span class="note">was assumed 75 mm</span></div>
-    <div><span class="k">Small reducer above rotor</span><span class="v">{{S_RED}} mm</span><span class="note">inside Ø44</span></div>
-    <div><span class="k">Small joint total</span><span class="v">{{S_LEN}} mm</span><span class="note">was assumed 61 mm</span></div>
+    <div><span class="k">Large reducer above rotor</span><span class="v">{{L_RED}} mm</span><span class="note">inside Ø46 (was 32.5 in Ø56)</span></div>
+    <div><span class="k">Large joint total</span><span class="v">{{L_LEN}} mm</span><span class="note">was 84 mm</span></div>
+    <div><span class="k">Small reducer above rotor</span><span class="v">{{S_RED}} mm</span><span class="note">inside Ø36 (was 30 in Ø44)</span></div>
+    <div><span class="k">Small joint total</span><span class="v">{{S_LEN}} mm</span><span class="note">was 75 mm</span></div>
   </div>
 
   <section class="sheet">
@@ -127,6 +128,19 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 74ch; }
       <div class="tablebox"><h3>Parts</h3><table><tbody>{{S_PARTS}}</tbody></table></div>
       <div class="tablebox"><h3>Fit checks</h3><table><thead><tr><th>Check</th><th class="num">Value</th><th class="num">Limit</th><th></th></tr></thead><tbody>{{S_CHECKS}}</tbody></table></div>
     </div>
+  </section>
+
+  <section class="sheet">
+    <h2>First draft and slim version</h2>
+    <div class="tablebox"><table>
+      <thead><tr><th>Version</th><th class="num">Gearbox OD</th><th class="num">Reducer above rotor, mm</th><th class="num">Joint length, mm</th><th class="num">Disc, mm</th><th>Output bearing</th><th class="num">p steel, MPa</th><th class="num">p PA12, MPa</th></tr></thead>
+      <tbody>{{COMPARE}}</tbody></table></div>
+    <ul>
+      <li>The smaller pin circle (Ø40 / Ø31) increases the pin force by 20 %. Thinner discs (4 mm) increase the contact pressure again. Steel and aluminium discs are still below their limits. PA12 is still acceptable only at the wrist.</li>
+      <li>One crossed-roller bearing carries radial, axial and tilting loads. It replaces two deep-groove bearings and is 6 mm (large) and 9 mm (small) thinner.</li>
+      <li>RB2008 (20×36×8): dynamic rating 3.23 kN. CRBT155A (15×26×5): 1.32 kN. The arm loads on these bearings are below 0.1 kN.</li>
+      <li>Fallback if the crossed rollers are too expensive: 2 × 6706 (30×37×4) for the large joint and 2 × 6704 (20×27×4) for the small joint, also 8 mm in total, but less stiff against tilting.</li>
+    </ul>
   </section>
 
   <section class="sheet">
@@ -160,11 +174,11 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 74ch; }
   <section class="sheet">
     <h2>What the drawing shows</h2>
     <ul>
-      <li><strong>The form factor works.</strong> All parts fit inside Ø56 (large) and Ø44 (small). Every wall is 2.3 mm or more, and there is room for the Ø6 / Ø4.5 hollow bore.</li>
-      <li><strong>The reducer is longer than assumed:</strong> 32.5 mm (large) and 30 mm (small) above the rotor. The 2 output bearings take 14 mm. Thus the joints are ≈ 9 mm (large) and ≈ 14 mm (small) longer than in the layout study.</li>
-      <li><strong>The housing must reach the stator plate around the turning rotor.</strong> The drawing uses 3 steel posts outside the rotor. The rotor can stays open to the air for cooling.</li>
-      <li><strong>The cam screws are under the lobes.</strong> The lobes are small enough that a hex key reaches each screw past them (clearance 0.45 mm large, 1.35 mm small). Check this in the CAD.</li>
-      <li><strong>To shorten a joint by 7 mm:</strong> use 1 output bearing and support the hub center on the cam with a small bearing. This moves part of the arm bending load into the motor bearings. Test it on a wrist joint first.</li>
+      <li><strong>The gearbox fits inside the motor diameter + 1 mm:</strong> Ø46 for the 4015 (motor Ø45) and Ø36 for the 2808 (motor Ø35). All fit checks pass. The thinnest wall is 1.5 mm, outside the ring pins.</li>
+      <li><strong>The fixed pin ring still needs a load path to the stator plate.</strong> The rotor can turns between them. In the slim version, the link bracket goes past the motor on one side and holds both parts. Thus the joint has no posts around the rotor, and the rotor stays open to the air.</li>
+      <li><strong>The green part is the output:</strong> the carrier holds the output pins, and its hub turns in the output bearing. The next link bolts to its top face.</li>
+      <li><strong>Discs are 4 mm thick</strong> (the 67xx thin bearings are 4 mm wide). 3 mm is possible only without a ring bearing: needle rollers run directly on a hardened steel disc bore. Use that only if the length must decrease again.</li>
+      <li>The hex key clears the cam lobe by 0.55 mm (large) and 1.4 mm (small). Check this in the CAD.</li>
     </ul>
   </section>
 </div>

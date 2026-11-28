@@ -26,6 +26,17 @@ SMALL = dict(
     hollow=4.5, post_r=20.0, post_d=3.0, gap=0.5, electronics=23.0,
     torque_need=0.39, torque_peak=2.0)
 
+# Slim versions: gearbox OD = motor OD + 1 mm. The link bracket (one side) joins the
+# stator plate and the pin ring, so no cage posts go around the rotor.
+LARGE_SLIM = dict(LARGE, name="Large joint · 4015 · J2 at 1:32 · slim", R=20.0, pin_d=2.5, e=0.45,
+                  housing_od=46.0, cam_flange_t=2.5, disc_brg=("6702", 15.0, 21.0, 4.0),
+                  out_pin_d=2.5, out_pcd=29.0, carrier_d=33.0, carrier_t=2.5,
+                  out_brg=("RB2008 crossed roller", 20.0, 36.0, 8.0), n_out_brg=1, bracket=True)
+SMALL_SLIM = dict(SMALL, name="Small joint · 2808 · J4 at 1:30 · slim", R=15.5, pin_d=2.0, e=0.35,
+                  housing_od=36.0, cam_flange_t=2.5, disc_brg=("6700", 10.0, 15.0, 4.0),
+                  out_pin_d=2.0, out_pcd=21.6, carrier_d=25.0, carrier_t=2.0,
+                  out_brg=("CRBT155A crossed roller", 15.0, 26.0, 5.0), n_out_brg=1, bracket=True)
+
 MATERIALS = {   # E (GPa), Poisson, density (g/cm3), allowable contact pressure (MPa, rough, long-term)
     "MJF PA12": (1.8, 0.40, 1.01, 25),
     "7075-T6 aluminium, hard anodised": (71.7, 0.33, 2.81, 450),
@@ -100,7 +111,8 @@ def checks(d):
     key_clear = (d["screw_pcd"] / 2 - d["key_d"] / 2) - (lobe_r + E)
     hollow_wall = lobe_r - d["hollow"] / 2 - E
     pin_wall = d["housing_od"] / 2 - (R + rr)
-    post_clear = d["post_r"] - d["post_d"] / 2 - d["rotor_od"] / 2
+    post_clear = (d["housing_od"] / 2 - d["rotor_od"] / 2) if d.get("bracket") else \
+        d["post_r"] - d["post_d"] / 2 - d["rotor_od"] / 2
     shift, overlap = mesh_shift(d)
     return dict(K1=k1, pitch=pitch, pin_gap=pitch - 2 * rr, root=root, tip=tip, hole_d=hole_d,
                 inner_wall=inner_wall, outer_wall=outer_wall, key_clear=key_clear, hollow_wall=hollow_wall,
@@ -150,9 +162,9 @@ def disc_mass(d, mat):
 # ------------------------------------------------------------------ drawing
 def end_view(d, s=5.0):
     c = checks(d)
-    W = d["housing_od"] * s + 60
-    Hh = W + 30
-    cx = cy = W / 2
+    W = d["housing_od"] * s + (100 if d.get("bracket") else 60)
+    Hh = d["housing_od"] * s + 90
+    cx = cy = (d["housing_od"] * s + 60) / 2
     P = lambda x, y: (cx + x * s, cy - y * s)
     o = [f'<svg width="{W:.0f}" viewBox="0 0 {W:.0f} {Hh:.0f}" role="img" aria-label="End view {d["name"]}">',
          '<rect width="100%" height="100%" fill="url(#grid)"/>']
@@ -161,9 +173,15 @@ def end_view(d, s=5.0):
     circ(0, 0, d["housing_od"] / 2, "housing")
     circ(0, 0, d["R"] + d["pin_d"] / 2 + 0.3, "cut")
     circ(0, 0, d["rotor_od"] / 2, "hidden")
-    for k in range(3):
-        a = math.pi / 2 + 2 * math.pi * k / 3
-        circ(d["post_r"] * math.cos(a), d["post_r"] * math.sin(a), d["post_d"] / 2, "hidden")
+    if not d.get("bracket"):
+        for k in range(3):
+            a = math.pi / 2 + 2 * math.pi * k / 3
+            circ(d["post_r"] * math.cos(a), d["post_r"] * math.sin(a), d["post_d"] / 2, "hidden")
+    else:
+        r0 = d["housing_od"] / 2
+        x0, y0 = P(r0, 10); x1, y1 = P(r0 + 3, -10)
+        o.append(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1-x0:.1f}" height="{y1-y0:.1f}" class="bracket"/>')
+        o.append(f'<text x="{x1+4:.1f}" y="{(y0+y1)/2+4:.1f}" class="lbl" style="text-anchor:start">link</text>')
     sx = c["shift"]
     x, y = cycloid(d)
     pts = " ".join(f"{P(a + sx, b)[0]:.2f},{P(a + sx, b)[1]:.2f}" for a, b in zip(x[::2], y[::2]))
@@ -188,7 +206,7 @@ def end_view(d, s=5.0):
              f'<line x1="{cx - d["housing_od"]/2*s}" y1="{y0-5}" x2="{cx - d["housing_od"]/2*s}" y2="{y0+5}"/>'
              f'<line x1="{cx + d["housing_od"]/2*s}" y1="{y0-5}" x2="{cx + d["housing_od"]/2*s}" y2="{y0+5}"/></g>')
     o.append(f'<text x="{cx}" y="{y0+16}" class="lbl">Ø{d["housing_od"]:.0f} housing</text>')
-    o.append(f'<text x="{cx}" y="22" class="lbl">{d["ratio"]+1} pins Ø{d["pin_d"]:.0f} / Ø{2*d["R"]:.0f} · {d["ratio"]} lobes · e {d["e"]}</text>')
+    o.append(f'<text x="{cx}" y="22" class="lbl">{d["ratio"]+1} pins Ø{d["pin_d"]:g} / Ø{2*d["R"]:g} · {d["ratio"]} lobes · e {d["e"]}</text>')
     o.append('</svg>')
     return "\n".join(o)
 
@@ -196,7 +214,7 @@ def end_view(d, s=5.0):
 def section(d, s=5.0):
     z = stack(d)
     zmin, zmax = z["plate"][0] - 4, z["top"] + 4
-    rmax = d["housing_od"] / 2 + 8
+    rmax = d["housing_od"] / 2 + (12 if d.get("bracket") else 8)
     W, H = 2 * rmax * s + 150, (zmax - zmin) * s + 50
     cx = rmax * s + 10
     X = lambda r: cx + r * s
@@ -219,12 +237,18 @@ def section(d, s=5.0):
     E, R, rp = d["e"], d["R"], d["pin_d"] / 2
     root = checks(d)["root"]
     # plate, motor
-    rect(d["hollow"] / 2 + 3, d["housing_od"] / 2, *z["plate"], "alu")
+    rect(d["hollow"] / 2 + 3, max(d["housing_od"], d["rotor_od"] + 2) / 2, *z["plate"], "alu")
     rect(0, d["rotor_od"] / 2, z["motor"][0], z["motor"][0] + d["stator_base"], "motor", label="stator base")
     rect(0, d["rotor_od"] / 2, z["motor"][0] + d["stator_base"], 0, "rotor")
     rect(0, d["hollow"] / 2, z["plate"][0], z["top"], "void")
-    # cage posts
-    rect(d["post_r"] - d["post_d"] / 2, d["post_r"] + d["post_d"] / 2, z["plate"][1], z["cam_flange"][1] + 0.5, "post")
+    # load path from stator plate to the fixed pin ring
+    if not d.get("bracket"):
+        rect(d["post_r"] - d["post_d"] / 2, d["post_r"] + d["post_d"] / 2, z["plate"][1], z["cam_flange"][1] + 0.5, "post")
+    else:
+        ho = d["housing_od"] / 2
+        rect(ho + 0.3, ho + 3.3, z["plate"][0], z["carrier"][1], "bracket", mirror=False)
+        rect(d["rotor_od"] / 2 - 1, ho + 0.3, z["plate"][0], z["plate"][1], "bracket", mirror=False)
+        o.append(f'<text x="{X(ho+3.3)+4:.1f}" y="{Z(z["plate"][0])+14:.1f}" class="lbl" style="text-anchor:start">link bracket</text>')
     # housing: pin ring + bearing seat
     rect(R + rp + 0.3, d["housing_od"] / 2, z["cam_flange"][1] + 0.5, z["carrier"][1], "housing")
     rect(d["out_brg"][2] / 2, d["housing_od"] / 2, *z["out_brg"], "housing")
@@ -261,7 +285,7 @@ def section(d, s=5.0):
     # axis
     o.append(f'<line x1="{cx}" y1="{Z(zmax)}" x2="{cx}" y2="{Z(zmin)}" class="axis"/>')
     # dimensions
-    xr = X(d["housing_od"] / 2) + 10
+    xr = X(d["housing_od"] / 2) + (28 if d.get("bracket") else 10)
     for (z0, z1, lab) in ((0, z["top"], f'reducer {z["top"]:.1f}'), (z["plate"][0], 0, f'motor + plate {-z["plate"][0]:.0f}')):
         o.append(f'<g class="dim"><line x1="{xr}" y1="{Z(z1)}" x2="{xr}" y2="{Z(z0)}"/>'
                  f'<line x1="{xr-4}" y1="{Z(z1)}" x2="{xr+4}" y2="{Z(z1)}"/><line x1="{xr-4}" y1="{Z(z0)}" x2="{xr+4}" y2="{Z(z0)}"/></g>')
@@ -274,15 +298,16 @@ def section(d, s=5.0):
 def part_rows(d):
     c = checks(d); z = stack(d)
     rows = [
-        ("Ring pins", f'{d["ratio"]+1} × Ø{d["pin_d"]:.0f} × {z["disc2"][1]-z["disc1"][0]+3:.0f} mm dowel, on Ø{2*d["R"]:.0f}'),
+        ("Ring pins", f'{d["ratio"]+1} × Ø{d["pin_d"]:g} × {z["disc2"][1]-z["disc1"][0]+3:.0f} mm dowel, on Ø{2*d["R"]:g}'),
         ("Cycloid discs", f'2 × {d["ratio"]} lobes, {d["disc_brg"][3]:.0f} mm thick, root Ø{2*c["root"]:.1f}, tip Ø{2*c["tip"]:.1f}, e = {d["e"]}'),
         ("Disc bearings", f'2 × {d["disc_brg"][0]} ({d["disc_brg"][1]:.0f}×{d["disc_brg"][2]:.0f}×{d["disc_brg"][3]:.0f})'),
-        ("Eccentric cam", f'flange Ø{d["cam_flange_d"]:.0f} × {d["cam_flange_t"]:.0f} + 2 lobes Ø{d["disc_brg"][1]:.0f} at ±{d["e"]} mm, bore Ø{d["hollow"]}'),
+        ("Eccentric cam", f'flange Ø{d["cam_flange_d"]:g} × {d["cam_flange_t"]:g} + 2 lobes Ø{d["disc_brg"][1]:.0f} at ±{d["e"]} mm, bore Ø{d["hollow"]}'),
         ("Cam screws", f'4 × {d["screw"]} on Ø{d["screw_pcd"]:.0f}, counterbored in the flange'),
-        ("Output pins", f'{d["out_pins"]} × Ø{d["out_pin_d"]:.0f} dowel on Ø{d["out_pcd"]:.0f}; disc holes Ø{c["hole_d"]:.1f}'),
-        ("Output carrier + hub", f'carrier Ø{d["carrier_d"]:.0f} × {d["carrier_t"]}, hub Ø{d["out_brg"][1]:.0f}'),
-        ("Output bearings", f'{d["n_out_brg"]} × {d["out_brg"][0]} ({d["out_brg"][1]:.0f}×{d["out_brg"][2]:.0f}×{d["out_brg"][3]:.0f}), back to back'),
-        ("Cage posts", f'3 × Ø{d["post_d"]:.0f} on Ø{2*d["post_r"]:.0f}, outside the rotor (Ø{d["rotor_od"]:.0f})'),
+        ("Output pins", f'{d["out_pins"]} × Ø{d["out_pin_d"]:g} dowel on Ø{d["out_pcd"]:g}; disc holes Ø{c["hole_d"]:.1f}'),
+        ("Output carrier + hub", f'carrier Ø{d["carrier_d"]:g} × {d["carrier_t"]:g}, hub Ø{d["out_brg"][1]:.0f}'),
+        ("Output bearings", f'{d["n_out_brg"]} × {d["out_brg"][0]} ({d["out_brg"][1]:.0f}×{d["out_brg"][2]:.0f}×{d["out_brg"][3]:.0f}){", back to back" if d["n_out_brg"] > 1 else ""}'),
+        ("Plate → pin ring", "link bracket on one side (part of the link)" if d.get("bracket") else
+         f'3 × Ø{d["post_d"]:.0f} posts on Ø{2*d["post_r"]:.0f}, outside the rotor (Ø{d["rotor_od"]:.0f})'),
     ]
     return "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in rows)
 
@@ -301,27 +326,41 @@ def check_rows(d):
         row("Hex key clear of cam lobe", c["key_clear"], 0.2),
         row("Wall: hollow bore → lobe edge", c["hollow_wall"], 1.0),
         row("Housing wall outside ring pins", c["pin_wall"], 1.0),
-        row("Cage post clear of rotor", c["post_clear"], 0.5),
+        row("Bracket clear of rotor" if d.get("bracket") else "Cage post clear of rotor", c["post_clear"], 0.5),
         row("Profile overlaps a pin by", max(0.0, -c["overlap"]), 0.02, higher=False),
     ]) + f'<tr><td>Profile has no loops</td><td class="num">{"no loops" if not c["loops"] else "LOOPS"}</td><td></td><td class="{"good" if not c["loops"] else "bad"}">{"OK" if not c["loops"] else "NO"}</td></tr>'
 
 
-def material_rows():
+def material_rows(designs):
     out = []
-    for d in (LARGE, SMALL):
+    for d in designs:
         for mat, (_, _, _, allow) in MATERIALS.items():
             F, p = contact(d, mat, d["torque_need"])
             F2, p2 = contact(d, mat, d["torque_peak"])
             m = 2 * disc_mass(d, mat)
             ok = p <= allow and p2 <= allow * 1.6
-            out.append(f'<tr><td>{d["name"].split(" · ")[0]}</td><td>{mat}</td><td class="num">{p:.0f}</td>'
+            out.append(f'<tr><td>{" ".join(d["name"].split(" · ")[0:1])}</td><td>{mat}</td><td class="num">{p:.0f}</td>'
                        f'<td class="num">{p2:.0f}</td><td class="num">{allow}</td><td class="num">{m:.0f} g</td>'
                        f'<td class="{"good" if ok else "bad"}">{"OK" if ok else "too high"}</td></tr>')
     return "".join(out)
 
 
+def compare_rows():
+    rows = []
+    for std, slim in ((LARGE, LARGE_SLIM), (SMALL, SMALL_SLIM)):
+        for d, tag in ((std, "first draft"), (slim, "slim")):
+            z = stack(d)
+            _, p_st = contact(d, "Laser-cut steel (S355 / 304)", d["torque_need"])
+            _, p_pa = contact(d, "MJF PA12", d["torque_need"])
+            rows.append(f'<tr><td>{d["name"].split(" · ")[1]} · {tag}</td><td class="num">Ø{d["housing_od"]:.0f}</td>'
+                        f'<td class="num">{z["top"]:.1f}</td><td class="num">{z["top"]-z["plate"][0]+d["electronics"]:.0f}</td>'
+                        f'<td class="num">{d["disc_brg"][3]:.0f}</td><td>{d["n_out_brg"]} × {d["out_brg"][0]}</td>'
+                        f'<td class="num">{p_st:.0f}</td><td class="num">{p_pa:.0f}</td></tr>')
+    return "".join(rows)
+
+
 if __name__ == "__main__":
-    for d in (LARGE, SMALL):
+    for d in (LARGE, SMALL, LARGE_SLIM, SMALL_SLIM):
         c = checks(d); z = stack(d)
         print(d["name"], {k: (round(v, 2) if isinstance(v, float) else v) for k, v in c.items()})
         print("  stack", {k: tuple(round(x, 1) for x in v) if isinstance(v, tuple) else round(v, 1) for k, v in z.items()})
@@ -332,13 +371,13 @@ if __name__ == "__main__":
             print(f"  {mat:36} F {F:5.1f} N  p {p:5.0f} MPa (need)  p {p2:5.0f} MPa (peak)  2 discs {2*disc_mass(d, mat):5.1f} g")
     if len(sys.argv) > 1:
         tpl = open(__file__.rsplit("/", 1)[0] + "/gearbox_template.html").read()
-        for key, d in (("L", LARGE), ("S", SMALL)):
+        for key, d in (("L", LARGE_SLIM), ("S", SMALL_SLIM)):
             z = stack(d)
             tpl = (tpl.replace(f"{{{{{key}_NAME}}}}", d["name"]).replace(f"{{{{{key}_END}}}}", end_view(d))
                    .replace(f"{{{{{key}_SEC}}}}", section(d)).replace(f"{{{{{key}_PARTS}}}}", part_rows(d))
                    .replace(f"{{{{{key}_CHECKS}}}}", check_rows(d))
                    .replace(f"{{{{{key}_RED}}}}", f'{z["top"]:.1f}')
                    .replace(f"{{{{{key}_LEN}}}}", f'{z["top"]-z["plate"][0]+d["electronics"]:.0f}'))
-        tpl = tpl.replace("{{MATS}}", material_rows())
+        tpl = tpl.replace("{{MATS}}", material_rows((LARGE_SLIM, SMALL_SLIM))).replace("{{COMPARE}}", compare_rows())
         open(sys.argv[1], "w").write(tpl)
         print("wrote", sys.argv[1])

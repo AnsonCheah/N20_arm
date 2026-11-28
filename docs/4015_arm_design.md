@@ -264,6 +264,27 @@ Sensitivity:
 The ratio is equal to the number of disc lobes. Use two discs 180° out of phase.
 1:40 on Ø48 gives 41 pins at 3.7 mm pitch. This is sufficient for Ø3 pins with a small eccentricity (≈ 0.6 mm).
 
+### 6.3b Slim version (selected)
+
+The gearbox diameter is the motor diameter + 1 mm. Drawing and checks: `docs/gearbox.html` (from `calc/gearbox_drawing.py`).
+
+| Parameter | Large joint (4015, J2 1:32) | Small joint (2808, J4 1:30) |
+|---|---|---|
+| Gearbox OD | Ø46 (motor Ø45) | Ø36 (motor Ø35) |
+| Ring pins | 33 × Ø2.5 on Ø40 | 31 × Ø2 on Ø31 |
+| Eccentricity | 0.45 mm | 0.35 mm |
+| Discs | 2 × 4 mm, on 6702 (15×21×4) | 2 × 4 mm, on 6700 (10×15×4) |
+| Output pins | 8 × Ø2.5 on Ø29 | 6 × Ø2 on Ø21.6 |
+| Output bearing | 1 × RB2008 crossed roller (20×36×8) | 1 × IKO CRBT155A crossed roller (15×26×5) |
+| Bearing fallback (cheaper) | 2 × 6706 (30×37×4) | 2 × 6704 (20×27×4) |
+| Reducer length above the rotor | 23.5 mm | 20 mm |
+| Joint length (with electronics) | ≈ 76 mm | ≈ 65 mm |
+| Plate → pin ring | Link bracket on one side | Link bracket on one side |
+| Disc contact pressure at hold (steel / PA12) | 355 / 49 MPa | 145 / 20 MPa |
+
+The rotor turns between the stator plate and the fixed pin ring. Thus a load path must go past the rotor. In the slim version, the link bracket does this on one side. The rotor stays open to the air.
+The crossed-roller bearings are a price risk (a THK RB2008 is ≈ US$90). Ask for the price of Chinese RB2008 and CRBT155A copies. If they are too expensive, use the deep-groove pairs.
+
 ### 6.3a Reducer type and sourcing (decision)
 
 **Type: cycloidal on all joints.**
