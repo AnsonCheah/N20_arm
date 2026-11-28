@@ -178,6 +178,22 @@ This is a workspace feature, not a torque feature. The upper arm is offset to th
 
 ---
 
+## 4b. Layout candidates after the UR style was removed
+
+The UR style is eliminated. Two candidates remain (500 mm reach to tool0, slim joints, J4 next to the elbow):
+
+| | In-line dogleg | CRX draft |
+|---|---|---|
+| Upper arm / forearm | 206 / 206 mm | 247 / 196 mm |
+| J2 gravity load | 3.32 N·m | 3.49 N·m |
+| J2 margin at 1:30 | 1.57× | 1.49× (use 1:31) |
+| J4 need | 0.25 N·m (1:25) | 0.43 N·m (1:30) |
+| Swing-under | No | Yes |
+| Flat fold | In the arm plane (42 mm dogleg) | Side by side |
+| Wrist | Spherical, closed-form IK | Offset |
+
+Drawing and details: `docs/inline_vs_crx.html` (from `calc/inline_layout.py`). Sections 4, 5 and the UR3-based numbers below are kept for history.
+
 ## 5. Arm layout (UR3 × 0.8)
 
 | DH | UR3 (mm) | **0.8 scale (mm)** |
