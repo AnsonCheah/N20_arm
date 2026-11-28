@@ -85,7 +85,7 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
 <div class="wrap">
   <header>
     <div class="eyebrow">N20_arm · layout check v3 · calc/inline_layout.py · slim joint modules</div>
-    <h1>In-line dogleg arm and CRX arm at 500 mm</h1>
+    <h1>B601-style in-line arm and CRX arm at 500 mm</h1>
     <p class="lede">Both arms use the same slim joints: 4015 (Ø46 × 76 mm) for J1–J3 and 2808 (Ø36 × 65 mm) for J4–J6. Both have the forearm roll (J4) next to the elbow. Reach to tool0 is 500 mm. Payload 200 g.</p>
     <div class="legend">
       <span><i class="sw" style="background:var(--m4015)"></i>4015 joint</span>
@@ -100,12 +100,31 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
     <div><span class="k">CRX draft · J2 gravity</span><span class="v">{{CRX_G}} N·m</span><span class="note">margin {{CRX_M}}× at 1:30 (needs 1:31)</span></div>
   </div>
   <section class="sheet">
-    <div class="sheet-head"><h2>In-line with dogleg elbow</h2><span class="tag">J1 yaw · J2 pitch · J3 pitch · J4 forearm roll · J5 pitch · J6 roll (in line)</span></div>
+    <div class="sheet-head"><h2>B601-style in-line, J4 at the elbow</h2><span class="tag">J1 yaw · J2 pitch · J3 pitch · J4 forearm roll · J5 pitch · J6 roll (in line)</span></div>
     <div class="fold-row">
       <div class="mini" style="flex:3 1 420px"><div class="mini-h">Straight out (worst case for J2), to scale</div><div class="draw">{{INLINE_SIDE}}</div></div>
-      <div class="mini" style="flex:1 1 200px"><div class="mini-h">Folded flat in the arm plane</div><div class="draw">{{INLINE_FOLD}}</div></div>
+      <div class="mini" style="flex:1 1 260px"><div class="mini-h">Folded flat (B601 zero pose)</div><div class="draw">{{INLINE_FOLD}}</div></div>
     </div>
   </section>
+  <section class="sheet">
+    <h2>Source: Seeed reBot Arm B601-DM (from its open URDF)</h2>
+    <div class="tablebox"><table>
+      <thead><tr><th>Item</th><th>B601-DM</th><th>This design</th></tr></thead>
+      <tbody>
+        <tr><td>J2 → J3 (upper arm)</td><td>264 mm, straight</td><td>215 mm, straight</td></tr>
+        <tr><td>J3 → wrist (forearm)</td><td>242.6 mm along + <strong>54 mm dogleg</strong> in the arm plane</td><td>197 mm along + 45 mm dogleg</td></tr>
+        <tr><td>Zero pose</td><td>Folded flat: forearm on top of the upper arm</td><td>Same</td></tr>
+        <tr><td>J2 / J3 range</td><td>180° each (elbow folds one way only)</td><td>Same</td></tr>
+        <tr><td>J4</td><td>Wrist pitch at the forearm end, parallel to J3</td><td>Forearm roll next to the elbow</td></tr>
+        <tr><td>J5 / J6</td><td>J5 at 90° to J4, J6 roll</td><td>J5 pitch, J6 roll in line (spherical wrist)</td></tr>
+        <tr><td>Arm plane</td><td>31.6 mm to the side of the J1 axis; wrist returns to the J1 plane</td><td>Arm plane on J1 axis</td></tr>
+        <tr><td>Motors</td><td>J1–J3: Damiao 4340P (27 N·m peak). J4–J6 + gripper: Damiao 4310 (7 N·m peak)</td><td>J1–J3: 4015 + cycloid. J4–J6: 2808 + cycloid</td></tr>
+        <tr><td>Reach / mass / payload</td><td>767 mm / ≈ 4.5 kg / 1.5 kg</td><td>500 mm / ≈ 1.3 kg / 0.2 kg</td></tr>
+        <tr><td>J2 gravity, arm straight out</td><td>15.7 N·m without payload (from URDF masses)</td><td>3.4 N·m with 200 g payload</td></tr>
+      </tbody></table></div>
+    <p class="note">Source files: Seeed-Projects/reBot-DevArm, Rebot_Arm_description/DM/urdf/ReBot_Arm_DM.urdf, and the README specification table.</p>
+  </section>
+
   <section class="sheet">
     <div class="sheet-head"><h2>CRX draft (swing-under)</h2><span class="tag">J4 beside J3 · J6 beside J5 · forearm beside the upper arm</span></div>
     <div class="draw">{{CRX_SIDE}}</div>
@@ -120,18 +139,19 @@ ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
     <section class="sheet">
       <h2>Why the in-line arm has less J2 load</h2>
       <ul>
-        <li>It has no swing-under rule. Thus the elbow can be at the middle (206 mm), not at 247 mm. The heavy J3 (275 g) moves 41 mm closer to J2.</li>
+        <li>It has no swing-under rule. Thus the elbow is at 215 mm, not at 247 mm. The heavy J3 (275 g) moves 32 mm closer to J2.</li>
         <li>Its wrist is longer (J6 in line, 88 mm to tool0), so J5 is at 412 mm and not at 443 mm.</li>
         <li>J4 has no side offset. It holds only the bent wrist: 0.25 N·m, not 0.43 N·m. A 1:25 reducer is sufficient.</li>
+        <li>The dogleg puts the forearm 45 mm below the elbow line. This does not change the horizontal lever, so it does not change the J2 load.</li>
       </ul>
     </section>
     <section class="sheet">
       <h2>What the in-line arm loses</h2>
       <ul>
-        <li><strong>No swing-under.</strong> The forearm is in the same plane as the upper arm, so it cannot pass it. The elbow range is ≈ ±165°, not a full turn.</li>
-        <li>The flat fold works in the arm plane. The dogleg (42 mm) gives room for the folded forearm. The folded J5 is ≈ 1 mm from the J2 gearbox in this plane: check it in the CAD, or make the forearm 10 mm shorter.</li>
+        <li><strong>No swing-under.</strong> As on the B601, the elbow folds one way only (180°).</li>
+        <li>The forearm is 0.92 × the upper arm (B601 ratio). Thus the folded wrist stops before J2 (gap ≈ 7 mm), and the dogleg lifts the forearm over the upper arm.</li>
         <li>The spherical wrist has the usual wrist singularity: when J5 = 0, J4 and J6 are on one line.</li>
-        <li>A centred link must hold a joint module from one side, or as a fork. This needs a stiff bracket at J2 and J3.</li>
+        <li>J2 is at 1.54× with 1:30, close to the limit. The CRX draft needs 1:31.</li>
       </ul>
     </section>
   </div>

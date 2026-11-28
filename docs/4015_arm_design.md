@@ -182,15 +182,17 @@ This is a workspace feature, not a torque feature. The upper arm is offset to th
 
 The UR style is eliminated. Two candidates remain (500 mm reach to tool0, slim joints, J4 next to the elbow):
 
-| | In-line dogleg | CRX draft |
+| | In-line, B601-style | CRX draft |
 |---|---|---|
-| Upper arm / forearm | 206 / 206 mm | 247 / 196 mm |
-| J2 gravity load | 3.32 N·m | 3.49 N·m |
-| J2 margin at 1:30 | 1.57× | 1.49× (use 1:31) |
+| Upper arm / forearm | 215 / 197 mm (+45 mm forearm dogleg) | 247 / 196 mm |
+| J2 gravity load | 3.39 N·m | 3.49 N·m |
+| J2 margin at 1:30 | 1.54× | 1.49× (use 1:31) |
 | J4 need | 0.25 N·m (1:25) | 0.43 N·m (1:30) |
 | Swing-under | No | Yes |
-| Flat fold | In the arm plane (42 mm dogleg) | Side by side |
+| Flat fold | Forearm on top of the upper arm (zero pose) | Side by side |
 | Wrist | Spherical, closed-form IK | Offset |
+
+The in-line geometry follows the Seeed reBot Arm B601-DM URDF (Seeed-Projects/reBot-DevArm): straight upper arm, 54 mm dogleg in the forearm, folded-flat zero pose, forearm = 0.92 × upper arm. Here J4 is a forearm roll next to the elbow, not a wrist pitch.
 
 Drawing and details: `docs/inline_vs_crx.html` (from `calc/inline_layout.py`). Sections 4, 5 and the UR3-based numbers below are kept for history.
 

@@ -1,11 +1,13 @@
-"""Symmetric in-line arm with a dogleg elbow, compared with the CRX fold draft.
+"""In-line arm in the style of the Seeed reBot Arm B601-DM, compared with the CRX fold draft.
 
-In-line layout (all links in one center plane, J1 axis in that plane):
-  J1 yaw (column) | J2 pitch on top of J1 | upper arm with dogleg | J3 pitch (elbow)
-  | J4 forearm roll next to the elbow | forearm | J5 pitch | J6 roll in line | tool0
-  J4, J5 and J6 axes meet at one point (spherical wrist).
-  The dogleg puts the elbow axis DOGLEG mm off the upper-arm line, so the forearm can fold back
-  flat over the upper arm in the same plane.
+B601-DM reference (Seeed-Projects/reBot-DevArm, Rebot_Arm_description/DM/urdf/ReBot_Arm_DM.urdf):
+  J2 -> J3 264 mm straight upper arm; J3 -> J4 242.6 mm along + 54 mm dogleg in the arm plane;
+  zero pose = folded flat (forearm on top of the upper arm); J2 and J3 range 180 deg each.
+  Its J4 is a wrist pitch near the wrist. Here J4 is a forearm roll next to the elbow (user request).
+
+In-line layout here: J1 yaw | J2 pitch | straight upper arm | J3 pitch (elbow) | dogleg | J4 forearm roll
+  | forearm | J5 pitch | J6 roll in line | tool0. J4, J5, J6 meet at one point (spherical wrist).
+  Forearm / upper arm = 0.92 (as B601), so the folded wrist stops before J2.
 
 CRX fold draft: from calc/fold_layout.py (forearm beside the upper arm, swing-under, flat fold).
 Both use the slim joint modules (calc/gearbox_drawing.py): 4015 Ø46 x 76, 2808 Ø36 x 65.
@@ -21,7 +23,8 @@ from torque_budget import M4015, M2808, Joint, G, LINK_KG_PER_M, PAYLOAD, ALPHA,
 RB, LB, MB = 0.023, 0.076, 0.275
 RS, LS, MS = 0.018, 0.065, 0.145
 GAP, FLANGE = 0.004, 0.005
-DOGLEG = 0.042            # elbow axis offset from the upper-arm line (beam r 15 + J4 r 18 + 9 gap)
+DOGLEG = 0.045            # forearm line offset from the elbow axis (B601: 54 mm at 1.3x scale)
+FORE_RATIO = 242.6 / 264  # B601 forearm / upper arm
 BEAM_R = 0.015            # upper arm / forearm tube radius
 COOL = "open_al"
 R = 0.500
@@ -44,9 +47,9 @@ J6_C = RS + LS / 2                    # J6 centre after the J5 axis
 def inline(a2, R=R):
     xw = R - D6
     a3 = xw - a2
-    beam2 = math.hypot(a2, DOGLEG) + 0.02          # dogleg makes the upper-arm beam a little longer
     fore_start = a2 + RB + GAP + LS                # forearm tube starts after J4
-    parts = {"upper tube": (LINK_KG_PER_M * beam2, a2 / 2), "J3": (MB, a2), "J4": (MS, a2 + J4_C),
+    parts = {"upper tube": (LINK_KG_PER_M * a2, a2 / 2), "J3": (MB, a2),
+             "dogleg": (LINK_KG_PER_M * (DOGLEG + 0.03), a2 + 0.015), "J4": (MS, a2 + J4_C),
              "forearm tube": (LINK_KG_PER_M * (xw - fore_start), (fore_start + xw) / 2),
              "J5": (MS, xw), "J6": (MS, xw + J6_C), "payload": (PAYLOAD, R)}
     tail = [(MS, J6_C), (PAYLOAD, D6)]
@@ -77,8 +80,8 @@ def floor_crx():
 
 def summary():
     rows = {}
-    # in-line: elbow in the middle of J2 -> wrist
-    a2 = (R - D6) / 2
+    # in-line: forearm / upper arm as B601
+    a2 = (R - D6) / (1 + FORE_RATIO)
     parts, tail, j, a3 = inline(a2)
     L = loads(parts, a2, tail, tail)
     rows["inline"] = dict(a2=a2, fore=a3, parts=parts, L=L, j=j, mass=sum(m for m, _ in parts.values()) - PAYLOAD)
@@ -101,30 +104,26 @@ def side_svg(style, rows):
     r = rows[style]
     a2, fore = r["a2"] * 1000, r["fore"] * 1000
     P = lambda x: X0 + x * S
-    o = [f'<svg width="{int(P(R*1000)+70)}" viewBox="0 0 {int(P(R*1000)+70)} 230" role="img" aria-label="{style} side view">',
+    o = [f'<svg width="{int(P(R*1000)+70)}" viewBox="0 0 {int(P(R*1000)+70)} 250" role="img" aria-label="{style} side view">',
          '<rect width="100%" height="100%" fill="url(#grid)"/>',
          f'<rect x="{X0-RB*1000*S}" y="{Y0+20}" width="{2*RB*1000*S}" height="80" class="b" opacity=".8"/>',
          f'<line x1="{X0-50}" y1="{Y0+100}" x2="{X0+50}" y2="{Y0+100}" class="ground"/>']
     rb, rs, lb, ls = RB * 1000 * S, RS * 1000 * S, LB * 1000 * S, LS * 1000 * S
     if style == "inline":
-        # dogleg geometry in the fold frame: beam straight up from J2, bends near the elbow,
-        # elbow axis DOGLEG to the side of the beam line. Rotate so J2 -> J3 is horizontal.
-        h = DOGLEG * 1000
-        a2v = math.sqrt(a2 ** 2 - h ** 2)
-        ux, uz = h / a2, a2v / a2
-        rot = lambda xf, zf: (xf * ux + zf * uz, -(zf * ux - xf * uz))
-        kx, ky = rot(0, a2v - 45)
-        o.append(f'<polyline points="{X0},{Y0} {P(kx)},{Y0 + ky*S} {P(a2)},{Y0}" class="tube" fill="none" stroke-width="{2*BEAM_R*1000*S}"/>')
+        h = DOGLEG * 1000 * S
+        bw = 2 * BEAM_R * 1000 * S
         x4 = a2 + J4_C * 1000
         xw = a2 + fore
-        o.append(f'<rect x="{P(x4)-ls/2}" y="{Y0-rs}" width="{ls}" height="{2*rs}" rx="4" class="s"/><text x="{P(x4)}" y="{Y0+5}" class="in">J4</text>')
-        o.append(f'<rect x="{P(x4)+ls/2}" y="{Y0-BEAM_R*1000*S}" width="{P(xw)-P(x4)-ls/2}" height="{2*BEAM_R*1000*S}" class="t"/>')
+        o.append(f'<rect x="{X0}" y="{Y0-bw/2}" width="{a2*S}" height="{bw}" class="t"/>')
+        o.append(f'<polyline points="{P(a2)},{Y0} {P(a2+12)},{Y0+h} {P(x4)},{Y0+h}" class="tube" fill="none" stroke-width="{bw}"/>')
+        o.append(f'<rect x="{P(x4)-ls/2}" y="{Y0+h-rs}" width="{ls}" height="{2*rs}" rx="4" class="s"/><text x="{P(x4)}" y="{Y0+h+5}" class="in">J4</text>')
+        o.append(f'<rect x="{P(x4)+ls/2}" y="{Y0+h-bw/2}" width="{P(xw)-P(x4)-ls/2}" height="{bw}" class="t"/>')
         o.append(f'<circle cx="{P(a2)}" cy="{Y0}" r="{rb}" class="b"/><text x="{P(a2)}" y="{Y0+5}" class="in">J3</text>')
-        o.append(f'<circle cx="{P(xw)}" cy="{Y0}" r="{rs}" class="s"/><text x="{P(xw)}" y="{Y0+5}" class="in">J5</text>')
+        o.append(f'<circle cx="{P(xw)}" cy="{Y0+h}" r="{rs}" class="s"/><text x="{P(xw)}" y="{Y0+h+5}" class="in">J5</text>')
         x6 = xw + RS * 1000
-        o.append(f'<rect x="{P(x6)}" y="{Y0-rs}" width="{ls}" height="{2*rs}" rx="4" class="s"/><text x="{P(x6)+ls/2}" y="{Y0+5}" class="in">J6</text>')
-        o.append(f'<rect x="{P(R*1000)-5}" y="{Y0-16}" width="5" height="32" class="ink"/><rect x="{P(R*1000)}" y="{Y0-15}" width="28" height="30" rx="3" class="p"/>')
-        o.append(f'<text x="{P(kx)}" y="{Y0 + min(ky, 0)*S - 18}" class="lbl">dogleg: elbow {DOGLEG*1000:.0f} mm off the beam line</text>')
+        o.append(f'<rect x="{P(x6)}" y="{Y0+h-rs}" width="{ls}" height="{2*rs}" rx="4" class="s"/><text x="{P(x6)+ls/2}" y="{Y0+h+5}" class="in">J6</text>')
+        o.append(f'<rect x="{P(R*1000)-5}" y="{Y0+h-16}" width="5" height="32" class="ink"/><rect x="{P(R*1000)}" y="{Y0+h-15}" width="28" height="30" rx="3" class="p"/>')
+        o.append(f'<text x="{P(a2+40)}" y="{Y0-22}" class="lbl" style="text-anchor:start">dogleg {DOGLEG*1000:.0f} mm (forearm below the elbow line)</text>')
     else:
         g = F.crx(r["a2"])
         o.append(f'<rect x="{X0}" y="{Y0-BEAM_R*1000*S}" width="{a2*S}" height="{2*BEAM_R*1000*S}" class="t"/>')
@@ -143,38 +142,38 @@ def side_svg(style, rows):
     o.append(f'<g class="dim"><line x1="{X0}" y1="26" x2="{P(R*1000)}" y2="26"/><line x1="{X0}" y1="20" x2="{X0}" y2="32"/><line x1="{P(R*1000)}" y1="20" x2="{P(R*1000)}" y2="32"/></g>')
     o.append(f'<text x="{(X0+P(R*1000))/2}" y="18" class="lbl">reach 500 mm to tool0 (J2 / J1 axis → flange)</text>')
     for nm, x in (("elbow", a2), ("wrist", a2 + fore)):
-        o.append(f'<line x1="{P(x)}" y1="{Y0+50}" x2="{P(x)}" y2="{Y0+62}" class="dim"/><text x="{P(x)}" y="{Y0+76}" class="lbl">{x:.0f}</text>')
+        yy = Y0 + (DOGLEG * 1000 * S if (style == "inline" and nm == "wrist") else 0) + 30
+        o.append(f'<line x1="{P(x)}" y1="{yy}" x2="{P(x)}" y2="{yy+10}" class="dim"/><text x="{P(x)}" y="{yy+23}" class="lbl">{x:.0f}</text>')
     o.append('</svg>')
     return "\n".join(o)
 
 
 def fold_inline_svg(rows):
-    """In-line arm folded flat: beam straight up from J2, bends near the elbow so the elbow axis is
-    DOGLEG to the side; the forearm then runs straight back down beside the beam."""
+    """Folded flat like the B601 zero pose: upper arm horizontal backward, forearm on top of it."""
     r = rows["inline"]
     a2, fore = r["a2"] * 1000, r["fore"] * 1000
     h = DOGLEG * 1000
-    a2v = math.sqrt(a2 ** 2 - h ** 2)
-    W, H = 240, a2v + 170
-    cx = 90
-    Z = lambda z: H - 88 - z
+    sc = 1.0
+    W, H = a2 + 150, 260
+    x2 = a2 + 60                       # J2 x
+    zb = 180                           # J2 height in the svg
     bw = 2 * BEAM_R * 1000
-    fx = cx + h
-    o = [f'<svg width="{W}" viewBox="0 0 {W} {H:.0f}" role="img" aria-label="in-line arm folded">',
+    o = [f'<svg width="{W:.0f}" viewBox="0 0 {W:.0f} {H}" role="img" aria-label="in-line arm folded flat">',
          '<rect width="100%" height="100%" fill="url(#grid)"/>',
-         f'<rect x="{cx-RB*1000}" y="{Z(0)+RB*1000}" width="{2*RB*1000}" height="30" class="b" opacity=".8"/>',
-         f'<polyline points="{cx},{Z(0)} {cx},{Z(a2v-45)} {fx},{Z(a2v)}" fill="none" class="tube" stroke-width="{bw}"/>']
-    j4 = a2v - J4_C * 1000
-    zw = a2v - fore
-    o.append(f'<rect x="{fx-bw/2}" y="{Z(j4-LS*500)}" width="{bw}" height="{(j4-LS*500-zw)}" class="t"/>')
-    o.append(f'<rect x="{fx-RS*1000}" y="{Z(j4+LS*500)}" width="{2*RS*1000}" height="{LS*1000}" rx="4" class="s"/><text x="{fx}" y="{Z(j4)+4}" class="in">J4</text>')
-    o.append(f'<circle cx="{cx}" cy="{Z(0)}" r="{RB*1000}" class="b"/><text x="{cx}" y="{Z(0)+4}" class="in">J2</text>')
-    o.append(f'<circle cx="{fx}" cy="{Z(a2v)}" r="{RB*1000}" class="b"/><text x="{fx}" y="{Z(a2v)+4}" class="in">J3</text>')
-    o.append(f'<rect x="{fx+RS*1000}" y="{Z(zw)-RS*1000}" width="{LS*1000}" height="{2*RS*1000}" rx="4" class="s"/><text x="{fx+RS*1000+LS*500}" y="{Z(zw)+4}" class="in">J6</text>')
-    o.append(f'<circle cx="{fx}" cy="{Z(zw)}" r="{RS*1000}" class="s" stroke="var(--sheet)" stroke-width="1.5"/><text x="{fx}" y="{Z(zw)+4}" class="in">J5</text>')
-    gap = math.hypot(h, zw) - (RB + RS) * 1000
-    o.append(f'<text x="{W/2}" y="{H-24}" class="lbl">elbow folded 180°, J5 at 90°</text>')
-    o.append(f'<text x="{W/2}" y="{H-10}" class="lbl">J5 to J2 gap {gap:.1f} mm</text>')
+         f'<rect x="{x2-RB*1000}" y="{zb+RB*1000}" width="{2*RB*1000}" height="30" class="b" opacity=".8"/>',
+         f'<rect x="{x2-a2}" y="{zb-bw/2}" width="{a2}" height="{bw}" class="t"/>']
+    x3 = x2 - a2
+    x4 = x3 + J4_C * 1000
+    xw = x3 + fore
+    o.append(f'<polyline points="{x3},{zb} {x3+12},{zb-h} {x4},{zb-h}" class="tube" fill="none" stroke-width="{bw}"/>')
+    o.append(f'<rect x="{x4+LS*500}" y="{zb-h-bw/2}" width="{xw-x4-LS*500}" height="{bw}" class="t"/>')
+    o.append(f'<rect x="{x4-LS*500}" y="{zb-h-RS*1000}" width="{LS*1000}" height="{2*RS*1000}" rx="4" class="s"/><text x="{x4}" y="{zb-h+4}" class="in">J4</text>')
+    o.append(f'<circle cx="{x3}" cy="{zb}" r="{RB*1000}" class="b"/><text x="{x3}" y="{zb+4}" class="in">J3</text>')
+    o.append(f'<circle cx="{x2}" cy="{zb}" r="{RB*1000}" class="b"/><text x="{x2}" y="{zb+4}" class="in">J2</text>')
+    o.append(f'<rect x="{xw-RS*1000}" y="{zb-h-RS*1000-LS*1000}" width="{2*RS*1000}" height="{LS*1000}" rx="4" class="s"/><text x="{xw}" y="{zb-h-RS*1000-LS*500+4}" class="in">J6</text>')
+    o.append(f'<circle cx="{xw}" cy="{zb-h}" r="{RS*1000}" class="s" stroke="var(--sheet)" stroke-width="1.5"/><text x="{xw}" y="{zb-h+4}" class="in">J5</text>')
+    gap = math.hypot(x2 - xw, h) - (RB + RS) * 1000
+    o.append(f'<text x="{W/2}" y="{H-8}" class="lbl">folded flat (B601 zero pose) · J5 to J2 gap {gap:.1f} mm</text>')
     o.append('</svg>')
     return "\n".join(o)
 
@@ -195,7 +194,7 @@ def table(rows):
         f"<tr><td>J4 ratio</td><td class='num'>1:25</td><td class='num'>1:30</td></tr>",
         f"<tr><td>Reach floor (modules nearly touch)</td><td class='num'>{fi[2]*1000:.0f} mm</td><td class='num'>{fc[2]*1000:.0f} mm</td></tr>",
         "<tr><td>Forearm swings under the upper arm</td><td class='num bad'>No</td><td class='num good'>Yes</td></tr>",
-        "<tr><td>Flat fold</td><td class='num'>Yes, in the arm plane (dogleg)</td><td class='num'>Yes, side by side</td></tr>",
+        "<tr><td>Flat fold</td><td class='num'>Yes, forearm on top (dogleg)</td><td class='num'>Yes, side by side</td></tr>",
         "<tr><td>Wrist</td><td class='num'>Spherical (J4, J5, J6 meet)</td><td class='num'>Offset (J6 beside J5)</td></tr>",
         "<tr><td>Inverse kinematics</td><td class='num'>Closed form, simple</td><td class='num'>Geometric, more complex</td></tr>",
         "<tr><td>Width (side to side)</td><td class='num'>≈ 1 module + link</td><td class='num'>≈ 3 modules</td></tr>",
