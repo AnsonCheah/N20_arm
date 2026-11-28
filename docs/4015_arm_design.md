@@ -257,10 +257,55 @@ Sensitivity:
 | Disc bearing | 6803 (17 × 26 × 5) | 6801 (12 × 21 × 5) |
 | Output pins | 6 – 8 × Ø3 + Ø5 sleeves | 6 × Ø2 + Ø4 sleeves |
 | Output bearing | 2 × 61807 (35 × 47 × 7) | 2 × 61804 (20 × 32 × 7) |
-| Disc material | PA-CF (J2: mandatory) or PETG | PETG or PA-CF |
+| Disc and cam material | MJF PA12 (final), FDM PA-CF (prototype) | same |
 
 The ratio is equal to the number of disc lobes. Use two discs 180° out of phase.
 1:40 on Ø48 gives 41 pins at 3.7 mm pitch. This is sufficient for Ø3 pins with a small eccentricity (≈ 0.6 mm).
+
+### 6.3a Reducer type and sourcing (decision)
+
+**Type: cycloidal on all joints.**
+
+| Type | Good | Bad | Decision |
+|---|---|---|---|
+| **Cycloidal (printed disc, steel pins)** | 1:15–1:40 in one stage and ≈ 22 mm length. Steel pins and bearings carry the contact, so the plastic sees rolling, not sliding. Many lobes share the load. | Needs an accurate disc and an eccentric bearing. | **Selected** |
+| Planetary, 2 stages | Easy to print. | 2 stages for 1:30: longer, more backlash (printed: ≈ 0.5–1°). | No |
+| Split-ring compound planetary | 1:30–1:100 in one stage. | Printed versions report ≈ 1–3° backlash. Sliding teeth wear. | No |
+| Strain wave, printed | Very high ratio, small. | The flexspline must flex every cycle. Printed flexsplines fail early. Minimum ratio ≈ 1:30. | No |
+| Strain wave, bought (size 8 / 11) | Metal, low backlash, ready to use. | ≈ US$85–180 each from Chinese sellers. Six = ¥4 000–8 000. Lowest ratio 1:30. | J2 fallback only |
+| Planetary gearhead, bought (32 mm, metal) | Cheap, metal, 4–6.5 N·m continuous (catalogue values). | Made for a shaft motor: needs a sun-gear adapter on the rotor. Adds ≈ 40 mm length. Backlash ≈ 1°. Blocks the hollow bore. | J2 fallback only |
+
+**Manufacturing process for each part:**
+
+| Part | Process | Why |
+|---|---|---|
+| Cycloid discs, eccentric cam | **MJF PA12** (JLC3DP, ≈ US$0.28/g) | Tough, wears well, and stays stiff near the hot motor (heat deflection ≈ 95 °C at 1.8 MPa). |
+| Ring-pin housing, output flange | MJF PA12, or FDM PA-CF | The steel pins carry the load. The housing only holds them. |
+| Ring pins, output pins | Steel dowel pins (bought) | Hard rolling surface, ¥0.1–0.3 each. |
+| Motor plate | Aluminium, laser cut | Cooling (section 3). |
+| Prototype of all printed parts | FDM PA-CF or PETG | Check the fit first. Cost ≈ ¥5 per joint. |
+
+**Do not use:**
+- **PLA** near the motor. It softens at ≈ 55 °C, and the motor case can reach 70 °C.
+- **Standard SLA resin** for discs. It is accurate, but it is brittle and creeps under a constant load. Most standard resins soften at ≈ 50–60 °C. An engineering resin with heat deflection ≥ 80 °C is acceptable for a test.
+- **SLM metal printing** for discs. The surface is rough and needs machining. Steel is 8× heavier than PA12. The minimum order is higher (from US$8 per part).
+
+**Accuracy:** MJF tolerance is approximately ±0.2–0.3 mm. This is large compared with a 0.6–1.0 mm eccentricity. To control backlash:
+1. Make the disc lobes 0.1 mm oversize, then fit by test (order 2 sizes).
+2. Put the steel output pins in steel or bronze sleeves, not directly in the plastic.
+3. Ream the pin holes in the housing to size.
+
+**Cost estimate for printed reducer parts (MJF):**
+- Large joint: ≈ 45 g → ≈ ¥90 (discs and cam only: ≈ 15 g → ≈ ¥30).
+- Small joint: ≈ 25 g → ≈ ¥50.
+- Recommended mix: MJF for discs and cams, FDM PA-CF for housings → ≈ ¥150 for the full arm.
+
+**J2 fallback** (if the printed J2 reducer breaks below ≈ 6 N·m in the test):
+1. MJF PA12 with glass fibre (PA12-GF), or a wider disc stack (3 discs).
+2. A bought 32 mm metal planetary gearhead (≈ 1:27), with a sun-gear adapter on the 4015 rotor.
+3. A bought size-11 strain wave gear at 1:30 (only for J2).
+
+**Off-the-shelf geared motors (checked, not selected):** the SteadyWin GIM3505-8 (8:1 planetary, 84 g, 0.65 N·m rated, ≈ US$56) is strong enough for a wrist joint. But it costs ≈ 5× a 2808 kit. The GIM4305-10 (≈ 1 N·m rated) is not strong enough for J2 or J3.
 
 ### 6.4 Base
 
@@ -320,7 +365,8 @@ Better for v2: STM32G431 (FDCAN, 170 MHz, FPU) on one custom round PCB with the 
 | USB-CAN adapter | 1 | ≈ 50 | ≈ 50 |
 | Thermal paste | 1 | ≈ 10 | ≈ 10 |
 | Filament (PETG + PA-CF) | ≈ 1 kg | ≈ 150 | ≈ 150 |
-| **Total** | | | **≈ ¥1 300** |
+| MJF PA12 discs and cams (JLC3DP) | 6 joints | ≈ 25 | ≈ 150 |
+| **Total** | | | **≈ ¥1 450** |
 
 ---
 
@@ -340,6 +386,11 @@ Better for v2: STM32G431 (FDCAN, 170 MHz, FPU) on one custom round PCB with the 
 - 4015 and 2808 data: vendor (M创动工坊) Taobao listing tables, supplied by the user.
 - CRX-10iA reach 1249 mm: https://fanucamerica.com/products/robot/crx-10ia
 - CRX-10iA/L parameters (710 / 540 / 150 / 160 mm): https://arxiv.org/pdf/2211.05737 and https://github.com/underautomation/Fanuc.NET. CRX-10iA upper arm 540 mm: assumed from the 1249 mm reach (540 + 540 + 160 ≈ 1240).
+- JLC3DP material prices (MJF PA12 ≈ $0.275/g, SLM 316L ≈ $0.21/g): https://jlc3dp.com/news/drastic-material-price-cuts-and-adjusted-post-processing-service-fees
+- Mini strain wave prices: https://www.aliexpress.com/i/3256806327932044.html , https://www.ebay.com/itm/306366300699
+- 32 mm metal planetary gearhead (6.5 N·m continuous): https://www.zwgearbox.com/metal-planetary-gearbox/32mm-metal-planetary-gearbox
+- SteadyWin GIM3505-8: https://openelab.io/products/steadywin-gim3505-8-planetary-gear-motor
+- Printed reducer comparison: https://howtomechatronics.com/how-it-works/what-is-the-best-3d-printed-drive-for-your-next-robotic-project/
 - DRV8316C: https://ti.com/product/DRV8316C
 - SimpleFOC on ESP32-C3 (LEDC, MT6701): https://docs.espressif.com/projects/esp-iot-solution/en/latest/motor/foc/esp_simplefoc.html
 - Printed cycloidal arm with SimpleFOC (SOMA): https://www.pcbway.com/project/sponsor/SOMA_a_desk_robot_arm_with_printed_cycloidal_joints_88f01946.html
